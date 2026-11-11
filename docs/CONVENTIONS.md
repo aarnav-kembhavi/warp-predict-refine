@@ -19,16 +19,20 @@ Submodule commit: `b39f9af5bd3171d53c1e1fd0fb4bec839346cbdc` ("Initial release",
 
 ## The nine Phase 0 questions
 
-### 1. Depth encoding  **[OPEN]**
+### 1. Depth encoding  **[partly resolved from the paper's Figure 3; exact curve OPEN]**
 - The code never decodes depth. It loads `Depth_NNNN.png` with PIL `.convert("L")` (8 bit, single channel), resizes to 512x512 bilinear, maps to [-1, 1] (`inference.py:88-92`, `523`).
-- The paper does not state the scale, near/far, or whether it is linear or inverse.
-- Only hard constraint found: **sky is black in depth.** The sky mask is `basecolor < 10/255 AND depth < 10/255` (`gbuffer_masking_utils.py:56-61`, paper Eq. 2). A raw Unreal `SceneDepth` would be largest at the sky, so the exported depth is either inverted (near = bright) or sky is explicitly zeroed. Which one is unknown.
-- Resolution plan: 0C perturbation test (near-bright versus far-bright, linear versus inverse) and visual check of the paper/project page G-buffer figures.
+- The paper text does not state the scale, near/far, or whether it is linear or inverse.
+- Hard constraint from code: **sky is black in depth.** The sky mask is `basecolor < 10/255 AND depth < 10/255` (`gbuffer_masking_utils.py:56-61`, paper Eq. 2).
+- Visual evidence, paper Figure 3 (`images/gbuffer_figure.png`, depth tiles): **near is bright, far is darker, sky is black.** Pixel values read off the frame 1 depth tile: nearest ground about 0.95, ground near the horizon about 0.80, buildings 0.5 to 0.75, the most distant structure about 0.29. So depth is a decreasing function of distance that does not reach 1.0 at the nearest visible ground.
+- Not recoverable from a figure: whether the curve is linear (`1 - d/far`), reciprocal or logarithmic, and its scale. A fit of the ground plane profile did not separate the models (rmse 0.011 linear-inverted versus 0.006 inverse, with the horizon row as a free parameter; figure analysis, not a logged run).
+- Our default for 0C: `depth_mode=linear_inv`, `depth_far=30 m` (`FDConvention`). The alternatives (`reciprocal`, `log_inv`, different `depth_far`) are the 0C perturbations.
 
-### 2. Normal encoding  **[OPEN]**
-- Loaded as RGB PNG, bilinear resize, mapped to [-1, 1]. No decode anywhere in the code. Paper says only "Normals (3 channels)".
-- The README says the buffers come from Unreal post process materials writing a Scene Texture to Emissive Color. Space (world or view), axis convention and remap are not stated.
-- Resolution plan: 0C perturbation test (world versus camera space, `n*0.5+0.5` versus clamped, axis swaps for Unreal's Z-up left-handed frame).
+### 2. Normal encoding  **[resolved from the paper's Figure 3, pending 0C confirmation]**
+- Loaded as RGB PNG, bilinear resize, mapped to [-1, 1]. No decode anywhere in the code. Paper text says only "Normals (3 channels)".
+- Visual evidence, paper Figure 3 and Figure 1 (normal tiles): the ground is **saturated blue** (measured patch RGB about (0.08, 0.14, 0.98)), facades are saturated green or red, and faces pointing the other way are **black**. A `n*0.5+0.5` remap would make the ground (0.5, 0.5, 1.0); it is not that.
+- Conclusion: the PNG holds the **raw world space normal with negative components clipped to 0**, in Unreal's frame (Z up, so blue = up). This is what a post process material writing `SceneTexture:WorldNormal` straight to Emissive produces.
+- Mapping from our glTF world frame (+Y up, right handed) to Unreal (+Z up, left handed): `(x, y, z)_gltf -> (x, z, y)_unreal`. The assignment of the two horizontal axes is arbitrary (it is a rotation/mirror of the scene about the vertical), only "up = blue" is fixed.
+- Whether the stored values are sRGB encoded cannot be told from saturated colours; `srgb_normals` is a 0C perturbation.
 
 ### 3. Base colour, roughness, metallic  **[partly V-code]**
 - Base colour: RGB PNG. Roughness, metallic: 8 bit grey (`.convert("L")`). Metallic is optional; missing means all black (`inference.py:526-529`). All mapped to [-1, 1].
@@ -72,6 +76,20 @@ Submodule commit: `b39f9af5bd3171d53c1e1fd0fb4bec839346cbdc` ("Initial release",
 - **Previous frame round trip** [V-code]: stock inference passes the previous output as an 8 bit PIL image. Our GPU tensor path skips that quantisation; this is a (tiny) deviation from stock behaviour to be quantified in 0B.
 - **Training robustness** [V-paper]: the previous frame was trained with additive noise sigma ~ U(0, 0.2) and temporal offsets in {-2..2}, with 50% self generated frames in stage 3. Relevant to how much warp error the conditioning tolerates.
 - **Prompts** [V-code]: each environment has a fixed prompt in `inference_configs.json`; negative prompt is irrelevant at guidance 1.0.
+
+## Our conventions (internal buffers)
+
+- World frame: the glTF frame, right handed, +Y up, metres. Camera: +X right, +Y up, looks down -Z. Pose = 4x4 world-to-camera. Pixels: u right, v down, centre of pixel (i, j) at (i + 0.5, j + 0.5). Linear depth = `-z_camera`. (`src/wpr/raster/camera.py`, tests in `tests/test_camera.py`.)
+- Internal buffers are float32: linear depth in metres, unit world normal, linear base colour, roughness, metallic, coverage mask. Conversion to FrameDiffuser channels is `gbuffer_io.to_fd_channels` with an explicit `FDConvention`.
+- Blender reference (`scripts/blender_export_gbuffer.py`): Cycles, G-buffer passes with 1 sample through the pixel centre (box filter, width 0.01); base colour, roughness, metallic taken from the Principled BSDF inputs through AOV outputs; lit reference rendered separately with 64 samples and denoising.
+- **Cycles "Depth" pass is planar depth** (`-z_camera`), not ray length. [V-run]: on two probe frames the depth pass matched `-z` recomputed from the Position pass and our pose with max relative error 1.6e-7 and 3.7e-7, while it differed from radial distance by 10% (median). The same check validates the glTF to Blender frame conversion `(x, y, z) -> (x, -z, y)`. (Probe output of `scripts/exr_preview.py`; a debugging check, not a logged run.)
+- The lit Cycles image is only a stand-in for the ground truth frame 0 that FrameDiffuser expects. It is scaled so the median luminance of frame 0 is 0.18 linear ("auto" exposure, the factor is logged in each run summary), then sRGB encoded.
+
+## Assets
+
+- Sponza: Khronos `glTF-Sample-Assets`, `Models/Sponza`, commit `8f492390ddc7a2ae221a1369ef560589cf8c70fb`. Licence: **"(c) 2016, Crytek. Cryengine Limited License Agreement"** (`data/assets/Sponza/README.md`), not a permissive licence. Fine for coursework and internal experiments; redistribution of renders in a paper or public video should be checked by the human before submission.
+- Scene bounds (glTF frame, metres): min (-15.37, -1.01, -9.46), max (14.40, 11.44, 8.84).
+- Sponza's atrium is open to the sky. From the nave viewpoint used in Phase 0 about 0.85% of pixels are sky (probe frame hit fraction 0.9915).
 
 ## Environment facts
 
