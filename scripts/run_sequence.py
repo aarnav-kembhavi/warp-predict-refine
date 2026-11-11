@@ -60,7 +60,8 @@ def main():
         Image.fromarray(to_u8(image[0])).save(run_dir / "frames" / f"frame_{k:04d}.png")
         rows.append({"frame": k, "source_frame": i, "steps": cfg["steps"], "mean": float(image.mean()), "std": float(image.std())})
 
-    outputs = run_closed_loop(fd, seq, conv, cfg["steps"], cfg["seed"], on_frame=on_frame)
+    outputs = run_closed_loop(fd, seq, conv, cfg["steps"], cfg["seed"], on_frame=on_frame,
+                              sky_inject=cfg.get("sky_inject", "none"))
 
     # Contact sheet: 6 evenly spaced frames; rows = output, base colour, normals, depth.
     n = len(outputs)

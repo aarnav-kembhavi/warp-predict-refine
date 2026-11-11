@@ -1,0 +1,24 @@
+# CODEOWNERS, per TEAM_PLAN.md Section 2. The owner reviews changes in their directories.
+# Later lines take precedence over earlier ones.
+#
+# DRAFT: the GitHub handles of Person 2 (Track E) and Person 3 (Track G) are not known yet.
+# Until they are, their paths fall back to Person 1 so that every path has a valid owner.
+# Replace @aarnav-kembhavi on the TRACK E and TRACK G lines with their handles.
+
+# Default and shared files (PLAN.md, TEAM_PLAN.md, docs/, configs/): all three agree via review.
+*                               @aarnav-kembhavi
+
+# Interfaces change only with all three owners approving (TEAM_PLAN.md Section 4).
+/docs/INTERFACES.md             @aarnav-kembhavi
+
+# Track D: diffusion pipeline (Person 1)
+/src/wpr/diffusion/             @aarnav-kembhavi
+
+# Track E: evaluation and control (Person 2)  TODO: handle
+/src/wpr/eval/                  @aarnav-kembhavi
+/src/wpr/control/               @aarnav-kembhavi
+/scripts/bench_standard.py      @aarnav-kembhavi
+
+# Track G: geometry and kernels (Person 3)  TODO: handle
+/src/wpr/raster/                @aarnav-kembhavi
+/src/wpr/reproject/             @aarnav-kembhavi

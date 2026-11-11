@@ -1,0 +1,9 @@
+# Gate 0 Part 3: 0C depth scale check on Bistro exterior with DowntownWest weights, plus sky handling.
+base: configs/p0_downtownwest_bistro_ext.yaml
+frames: 16
+variants:
+  bistro_ext_far30: {convention.depth_far: 30.0}
+  bistro_ext_far100: {convention.depth_far: 100.0}
+  bistro_ext_far400: {convention.depth_far: 400.0}
+  bistro_ext_depth_constant_white: {convention.depth_far: 1000000000.0}
+  bistro_ext_far400_no_sky_inject: {convention.depth_far: 400.0, sky_inject: none}

@@ -56,19 +56,32 @@ def main():
             fd = C.build_frame_diffuser(cfg)
             fd_key = key
 
-        outputs = run_closed_loop(fd, seq, conv, cfg["steps"], cfg["seed"])
+        outputs = run_closed_loop(fd, seq, conv, cfg["steps"], cfg["seed"], sky_inject=cfg.get("sky_inject", "none"))
         (run_dir / "frames").mkdir()
         rows = []
         for k, img in enumerate(outputs):
             Image.fromarray(to_u8(img[0])).save(run_dir / "frames" / f"frame_{k:04d}.png")
-            ref = gio.linear_to_srgb(seq.raw[k]["final"] * seq.exposure).permute(2, 0, 1)[None]
-            rows.append({"frame": k, "lpips_vs_cycles": metrics.lpips_distance(img, ref), "psnr_vs_cycles": metrics.psnr(img, ref)})
+            row = {"frame": k}
+            if "final" in seq.raw[k]:  # lit reference may exist for frame 0 only
+                ref = gio.linear_to_srgb(seq.raw[k]["final"] * seq.exposure).permute(2, 0, 1)[None]
+                row.update({"lpips_vs_cycles": metrics.lpips_distance(img, ref), "psnr_vs_cycles": metrics.psnr(img, ref)})
+            if k > 0:  # temporal: change from the previous output (no ground truth needed)
+                row["lpips_vs_prev_output"] = metrics.lpips_distance(img, outputs[k - 1])
+            rows.append(row)
         runlog.write_frames_csv(run_dir, rows)
-        lp = float(np.mean([r["lpips_vs_cycles"] for r in rows[1:]]))
-        ps = float(np.mean([r["psnr_vs_cycles"] for r in rows[1:]]))
+        lp_rows = [r["lpips_vs_cycles"] for r in rows[1:] if "lpips_vs_cycles" in r]
+        if lp_rows:  # Phase 0 sequences: a lit reference for every frame
+            lp = float(np.mean(lp_rows))
+            ps = float(np.mean([r["psnr_vs_cycles"] for r in rows[1:]]))
+            last = rows[-1]["lpips_vs_cycles"]
+        else:  # reference for frame 0 only: rank by frame 0 against the stand-in
+            lp, ps, last = rows[0]["lpips_vs_cycles"], rows[0]["psnr_vs_cycles"], float("nan")
+        temporal = float(np.mean([r["lpips_vs_prev_output"] for r in rows[1:]]))
         summary = {"variant": vname, "overrides": overrides, "frames": len(rows), "convention": conv.__dict__,
-                   "lpips_vs_cycles_mean_frames1plus": lp, "psnr_vs_cycles_mean_frames1plus": ps,
-                   "lpips_vs_cycles_frame0": rows[0]["lpips_vs_cycles"], "lpips_vs_cycles_last": rows[-1]["lpips_vs_cycles"],
+                   "lpips_vs_cycles": lp, "psnr_vs_cycles": ps,
+                   "lpips_vs_cycles_basis": "mean of frames 1+" if lp_rows else "frame 0 only",
+                   "lpips_vs_cycles_frame0": rows[0]["lpips_vs_cycles"], "lpips_vs_cycles_last": last,
+                   "lpips_vs_prev_output_mean": temporal,
                    "note": "Cycles render is a same-geometry proxy, not ground truth"}
         runlog.write_summary(run_dir, summary)
         runlog.append_index(
@@ -77,8 +90,9 @@ def main():
             method="B0", N_or_controller=cfg["steps"], seed=cfg["seed"], mean_steps=cfg["steps"],
             lpips=round(lp, 4), psnr=round(ps, 2), notes=f"0C perturbation {vname}; metrics are vs Cycles proxy",
         )
-        results.append((vname, lp, ps, rows[-1]["lpips_vs_cycles"], run_dir.name))
-        print(f"{vname:20s} lpips_vs_cycles={lp:.4f} psnr={ps:.2f} last_frame_lpips={rows[-1]['lpips_vs_cycles']:.4f}  {run_dir.name}", flush=True)
+        results.append((vname, lp, ps, last, run_dir.name))
+        print(f"{vname:20s} lpips_vs_cycles={lp:.4f} ({summary['lpips_vs_cycles_basis']}) psnr={ps:.2f} "
+              f"lpips_vs_prev_output={temporal:.4f}  {run_dir.name}", flush=True)
 
     print("\nranked by LPIPS vs Cycles proxy (lower = more structure kept):")
     for r in sorted(results, key=lambda x: x[1]):

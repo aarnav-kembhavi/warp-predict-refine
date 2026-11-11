@@ -1,0 +1,18 @@
+# Gate 0 Part 3: outdoor check on the replacement asset (Bistro exterior, CC BY 4.0, docs/ASSETS.md).
+name: p0_downtownwest_bistro_ext
+sequence: data/gbuffers/raw/bistro_exterior_slow_forward_30
+scene: bistro_exterior
+trajectory: slow_forward
+resolution: 512
+env: DowntownWest
+# Prompt shipped for DowntownWest in third_party/FrameDiffuser/inference_configs.json
+prompt: "A mid-western downtown shopping street on a sunny day, colorful storefronts, urban architecture"
+precision: fp16
+steps: 10
+seed: 0
+frames: 30
+exposure: auto
+convention:
+  depth_far: 400.0
+# Sky pixels: frame 0 from the Cycles stand-in, then from the previous output (see sequence.py).
+sky_inject: prev

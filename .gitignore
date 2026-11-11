@@ -1,12 +1,42 @@
+# Data, assets and experiment outputs: never committed (TEAM_PLAN.md Section 9)
 data/
 runs/
+assets/
+weights/
+models/
+*.exr
+
+# Model weights and checkpoints
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.bin
+*.onnx
+
+# Scene / archive formats (assets are fetched by scripts/fetch_assets.py)
+*.gltf
+*.glb
+*.fbx
+*.usd
+*.usda
+*.usdc
+*.usdz
+*.blend
+*.zip
+*.tar
+*.tar.gz
+*.7z
+*.npy
+*.npz
+
+# Python / tooling
 __pycache__/
 *.pyc
 .pytest_cache/
 *.egg-info/
 .ipynb_checkpoints/
+.venv/
 .vscode/
 .idea/
-*.safetensors
-*.ckpt
-*.pt
+.DS_Store

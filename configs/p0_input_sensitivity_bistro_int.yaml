@@ -1,0 +1,19 @@
+# Gate 0 Part 2 repeated on the replacement indoor asset (Bistro interior): same protocol as
+# configs/p0_input_sensitivity.yaml.
+name: p0_input_sensitivity_bistro_int
+sequence: data/gbuffers/raw/bistro_interior_slow_forward_150
+scene: bistro_interior
+trajectory: slow_forward
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+steps: 10
+seed: 0
+seed_alt: 1
+frames: 30
+exposure: auto
+convention:
+  depth_far: 400.0
+floor_lpips: 0.063
+inputs: [normals, basecolor, roughness, metallic, irradiance, depth]

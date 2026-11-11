@@ -34,7 +34,10 @@ GLTF_TO_BLENDER = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
-    ap.add_argument("--gltf", required=True)
+    ap.add_argument("--gltf", required=True, help="scene file: .gltf/.glb or .fbx")
+    ap.add_argument("--material-fixup", choices=["none", "bistro"], default="none",
+                    help="bistro: map the _Specular texture (R occlusion, G roughness, B metalness) and "
+                         "flip the green channel of DirectX normal maps")
     ap.add_argument("--poses")
     ap.add_argument("--out")
     ap.add_argument("--info", action="store_true")
@@ -43,6 +46,8 @@ def parse_args():
     ap.add_argument("--sun-strength", type=float, default=4.0)
     ap.add_argument("--world-strength", type=float, default=1.0)
     ap.add_argument("--frames", type=int, default=None, help="render only the first N poses")
+    ap.add_argument("--final-first-only", action="store_true",
+                    help="render the lit reference only for frame 0 (the frame 0 stand-in)")
     return ap.parse_args(argv)
 
 
@@ -63,6 +68,59 @@ def scene_bounds_gltf():
                 lo[i] = min(lo[i], p[i])
                 hi[i] = max(hi[i], p[i])
     return list(lo), list(hi)
+
+
+def import_scene(path):
+    path = os.path.abspath(path)
+    if path.lower().endswith(".fbx"):
+        bpy.ops.import_scene.fbx(filepath=path)
+    else:
+        bpy.ops.import_scene.gltf(filepath=path)
+
+
+def fixup_bistro_materials():
+    """Bistro (README.txt): Specular texture = R occlusion, G roughness, B metalness; normals are DirectX."""
+    n_spec = n_norm = 0
+    for mat in bpy.data.materials:
+        if not mat.use_nodes:
+            continue
+        nt = mat.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf is None:
+            continue
+        for link in list(nt.links):
+            fn = link.from_node
+            if fn.type != "TEX_IMAGE" or fn.image is None:
+                continue
+            name = fn.image.name.lower()
+            if "_specular" in name and link.to_node == bsdf:
+                fn.image.colorspace_settings.name = "Non-Color"
+                nt.links.remove(link)
+                sep = nt.nodes.new("ShaderNodeSeparateColor")
+                nt.links.new(fn.outputs["Color"], sep.inputs["Color"])
+                nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+                nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
+                bsdf.inputs["Specular IOR Level"].default_value = 0.5
+                n_spec += 1
+            elif "_normal" in name and link.to_node.type == "NORMAL_MAP":
+                fn.image.colorspace_settings.name = "Non-Color"
+                to_sock = link.to_socket
+                nt.links.remove(link)
+                sep = nt.nodes.new("ShaderNodeSeparateColor")
+                inv = nt.nodes.new("ShaderNodeMath")
+                inv.operation = "SUBTRACT"
+                inv.inputs[0].default_value = 1.0
+                comb = nt.nodes.new("ShaderNodeCombineColor")
+                nt.links.new(fn.outputs["Color"], sep.inputs["Color"])
+                nt.links.new(sep.outputs["Red"], comb.inputs["Red"])
+                nt.links.new(sep.outputs["Green"], inv.inputs[1])
+                nt.links.new(inv.outputs["Value"], comb.inputs["Green"])
+                nt.links.new(sep.outputs["Blue"], comb.inputs["Blue"])
+                nt.links.new(comb.outputs["Color"], to_sock)
+                n_norm += 1
+    missing = [i.name for i in bpy.data.images if i.source == "FILE" and not i.has_data and i.size[0] == 0]
+    print(f"[info] bistro fixup: {n_spec} specular maps remapped, {n_norm} normal maps flipped; "
+          f"{len(missing)} images without pixel data")
 
 
 def add_aov_outputs():
@@ -164,7 +222,9 @@ def add_lighting(scene, sun_strength, world_strength):
 def main():
     args = parse_args()
     reset_scene()
-    bpy.ops.import_scene.gltf(filepath=os.path.abspath(args.gltf))
+    import_scene(args.gltf)
+    if args.material_fixup == "bistro":
+        fixup_bistro_materials()
     scene = bpy.context.scene
     bpy.context.view_layer.update()
 
@@ -201,6 +261,7 @@ def main():
 
         # Pass A: G-buffer, one sample through the pixel centre.
         setup_compositor(scene, out_dir)
+        scene.use_nodes = True
         scene.cycles.samples = 1
         scene.cycles.use_denoising = False
         scene.cycles.pixel_filter_type = "BOX"
@@ -209,7 +270,7 @@ def main():
         bpy.ops.render.render(write_still=False)
 
         # Pass B: lit reference image.
-        if args.final_samples > 0:
+        if args.final_samples > 0 and (i == 0 or not args.final_first_only):
             scene.use_nodes = False
             scene.cycles.samples = args.final_samples
             scene.cycles.use_denoising = True
@@ -227,6 +288,7 @@ def main():
     meta.update(
         {
             "gltf": os.path.abspath(args.gltf),
+            "material_fixup": args.material_fixup,
             "blender_version": bpy.app.version_string,
             "gltf_to_blender": [list(r) for r in GLTF_TO_BLENDER],
             "bounds_gltf": {"min": lo, "max": hi},

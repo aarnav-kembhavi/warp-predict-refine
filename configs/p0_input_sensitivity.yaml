@@ -1,0 +1,19 @@
+# Gate 0 Part 2: input sensitivity. One input at a time replaced by a constant (see the script docstring).
+name: p0_input_sensitivity
+sequence: data/gbuffers/raw/sponza_nave_slow_forward_60
+scene: sponza
+trajectory: slow_forward
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+steps: 10
+seed: 0
+seed_alt: 1
+frames: 30
+exposure: auto
+convention:
+  depth_far: 400.0
+# Same-previous-frame seed floor from runs/2026-11-11_233330_p0_hillside_sponza_fp16_noise_floor
+floor_lpips: 0.063
+inputs: [normals, basecolor, roughness, metallic, irradiance, depth]

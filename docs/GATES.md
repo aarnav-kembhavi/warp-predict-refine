@@ -118,4 +118,51 @@ Convention details: `docs/CONVENTIONS.md`, questions 1 to 3.
 
 ### Decision
 
-Waiting for the human.
+**Recorded 2026-11-12 (human, after reviewing the evidence above):**
+
+1. **Quality threshold.** `delta = 0.126` (2 x the same-previous-frame seed floor) is primary. Every result is also reported at `delta = 0.063` (1 x that floor). Raw LPIPS is stored for every frame and every setting, so thresholds can change later without rerunning.
+2. **Seeds.** Every method uses the same noise seed for a given frame (`frame_seed(seed, frame_index)` in `src/wpr/diffusion/sequence.py`). No exceptions.
+3. **Precision.** fp16 everywhere from now on.
+4. **Gate 0 is NOT signed yet.** It waits on:
+   - Part 2: the input sensitivity check (which G-buffer inputs the model actually uses on our scene).
+   - Part 3: replacing Crytek Sponza with assets whose licence clearly allows publishing renders, then rerunning the 0C check and regenerating the evidence image.
+
+Phase 1 does not start until Gate 0 is signed.
+
+### Part 2: input sensitivity (does the model use our inputs?)
+
+Run `runs/2026-11-12_030425_p0_input_sensitivity` (config `configs/p0_input_sensitivity.yaml`).
+Setup: Crytek Sponza, 30 frames, Hillside weights, fp16, 10 steps, `depth_far = 400 m`.
+
+Protocol (`scripts/input_sensitivity.py`):
+- The reference is the unmodified baseline, run closed loop with seed 0.
+- Each variant replaces **one** input with a constant. Every frame keeps the reference's noise seed, the reference's previous frame (so the ControlLoRA condition is identical), and every other channel unchanged.
+- The constant is the input's mean over covered pixels of that frame, except base colour, which is mid grey (0.5) as specified. Sky pixels stay as they were.
+- LPIPS (AlexNet) is measured against the unmodified output of the same frame.
+- The "seed only" row keeps all inputs and changes only the noise seed. It measures the floor on these exact frames.
+
+| Input replaced by a constant | LPIPS mean | median | p10 to p90 | PSNR mean | mean / 0.063 floor | frames above floor |
+|---|---|---|---|---|---|---|
+| (none, seed 1 instead of 0) | 0.060 | 0.054 | 0.049 to 0.078 | 26.1 dB | 0.96 | 30% |
+| **Base colour (mid grey)** | **0.608** | 0.614 | 0.554 to 0.655 | 15.0 dB | **9.6** | **100%** |
+| Normals | 0.027 | 0.023 | 0.021 to 0.032 | 31.1 dB | 0.43 | 3% (1 of 30) |
+| Metallic | 0.014 | 0.013 | 0.010 to 0.016 | 34.2 dB | 0.23 | 0% |
+| Roughness | 0.010 | 0.009 | 0.008 to 0.011 | 35.7 dB | 0.16 | 0% |
+| Depth | 0.006 | 0.005 | 0.004 to 0.008 | 36.8 dB | 0.10 | 0% |
+| Irradiance | 0.0003 | 0.0003 | 0.0002 to 0.0004 | 51.7 dB | 0.005 | 0% |
+
+**Plainly: on our scene the model uses the base colour and practically nothing else from the G-buffer.**
+- Removing the base colour changes the output almost 10 times as much as changing the noise seed.
+- Removing normals, roughness, metallic or depth changes it by less than the seed does (0.43x the floor or less).
+- The irradiance channel has no measurable effect: 0.0003, about 1/200 of the floor.
+- The seed only row (0.060) reproduces the Phase 0 same-previous-frame floor (0.063).
+
+What this does and does not show:
+- It tests the G-buffer channels with the previous frame held fixed. It does not test the other conditioning path, the ControlLoRA previous frame latent. That path plus the base colour may carry almost all the information the model uses.
+- "Constant = frame mean" removes spatial information but keeps the average level. A different constant (for example all zeros) could have a larger effect. That was not measured.
+- One scene (Crytek Sponza), one environment model (Hillside), one trajectory. Whether the same holds on the replacement assets (Part 3) is to be checked.
+
+Consequences for the project (Claude Code's reading, for the team to discuss):
+1. The geometry is not what the network renders from. That does not touch the method: reprojection and validity come from our float depth buffer, not from the network's input channels.
+2. It may matter for H3 (aligned versus unaligned conditioning). If the model leans on the previous frame and the base colour, feeding it a correctly warped previous frame could matter more than any G-buffer channel.
+3. For the report: the pretrained model on out of domain scenes behaves roughly like "base colour plus previous frame to image". This should be stated as a threat to validity.

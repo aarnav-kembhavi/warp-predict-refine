@@ -58,6 +58,7 @@ def run_closed_loop(
     prev_images: list[torch.Tensor] | None = None,
     quantize_prev: bool = True,
     on_frame=None,
+    sky_inject: str = "none",
 ) -> list[torch.Tensor]:
     """Baseline (B0 for steps=10, B1 otherwise): from noise, unaligned previous frame conditioning.
 
@@ -65,7 +66,13 @@ def run_closed_loop(
     is instead conditioned on `prev_images[i - 1]` (used to isolate per frame seed noise).
     `frame_indices` lets a timing run revisit frames; the previous frame is always the previous
     entry of that list.
+    `sky_inject`: FrameDiffuser fills sky pixels (black base colour and depth) of the base colour
+    channel from the ground truth frame, which we do not have. "prev" fills them from the frame 0
+    stand-in at frame 0 and from this run's previous output afterwards (unaligned). "none" leaves
+    them black.
     """
+    if sky_inject not in ("none", "prev"):
+        raise ValueError(f"unknown sky_inject {sky_inject!r}")
     idxs = frame_indices if frame_indices is not None else list(range(len(seq.raw)))
     outputs: list[torch.Tensor] = []
     prev_image = seq.frame0_image
@@ -74,6 +81,8 @@ def run_closed_loop(
         timer.begin_frame()
         with timer.stage("gbuffer_prep"):
             ch = gio.to_fd_channels(seq.raw[i], conv)
+            if sky_inject == "prev":
+                ch["basecolor"] = gio.inject_sky(ch["basecolor"], ch["depth"], prev_image[0])
             if prev_albedo is None:
                 prev_albedo = ch["basecolor"]  # frame 0: "self irradiance", as in stock inference
             irr = gio.irradiance(prev_image[0], prev_albedo, quantize=True)

@@ -104,8 +104,34 @@ def _slow_forward(eye, forward, up, n_frames):
     )
 
 
+FAST_TURN_DEG_PER_FRAME = 3.0  # 90 deg/s at 30 fps
+
+
+def _static(eye, forward, up, n_frames):
+    eye = np.asarray(eye, dtype=np.float64)
+    pose = look_at(eye, eye + _normalize(np.asarray(forward, dtype=np.float64)), up)
+    return np.repeat(pose[None], n_frames, axis=0)
+
+
+def _fast_turn(eye, forward, up, n_frames):
+    """Yaw in place about world +Y (counter clockwise seen from above), level camera."""
+    eye = np.asarray(eye, dtype=np.float64)
+    f0 = np.asarray(forward, dtype=np.float64)
+    f0 = _normalize(np.array([f0[0], 0.0, f0[2]]))
+    poses = []
+    for i in range(n_frames):
+        a = np.deg2rad(FAST_TURN_DEG_PER_FRAME * i)
+        c, s = np.cos(a), np.sin(a)
+        # Rotation about +Y by +a maps (x, z) -> (c x + s z, -s x + c z).
+        f = np.array([c * f0[0] + s * f0[2], 0.0, -s * f0[0] + c * f0[2]])
+        poses.append(look_at(eye, eye + f, up))
+    return np.stack(poses)
+
+
 _TRAJECTORIES = {
     "slow_forward": _slow_forward,
+    "fast_turn": _fast_turn,
+    "static": _static,
 }
 
 

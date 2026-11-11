@@ -93,6 +93,24 @@ def test_slow_forward_trajectory_moves_along_view_direction():
     assert np.allclose(poses[:, :3, :3], poses[0, :3, :3])
 
 
+def test_static_trajectory_is_constant():
+    poses = cam.trajectory("static", eye=[1, 1.7, 2], forward=[0, 0, -1], n_frames=10)
+    assert np.allclose(poses, poses[0])
+    assert np.allclose(cam.camera_position(poses[0]), [1, 1.7, 2])
+
+
+def test_fast_turn_rotates_about_world_up_in_place():
+    n = 31
+    poses = cam.trajectory("fast_turn", eye=[0, 1.7, 0], forward=[1, 0, 0], n_frames=n)
+    eyes = np.stack([cam.camera_position(p) for p in poses])
+    assert np.allclose(eyes, eyes[0])  # pure rotation
+    fwd = np.stack([-p[2, :3] for p in poses])  # OpenGL camera looks down -Z
+    assert np.allclose(fwd[:, 1], 0)  # stays level
+    yaw = np.degrees(np.arctan2(-fwd[:, 2], fwd[:, 0]))
+    step = np.diff(yaw)
+    assert np.allclose(step, cam.FAST_TURN_DEG_PER_FRAME)  # constant rate, counter clockwise seen from above
+
+
 def test_unknown_trajectory_raises():
     with pytest.raises(KeyError):
         cam.trajectory("nope", eye=[0, 0, 0], forward=[1, 0, 0], n_frames=2)

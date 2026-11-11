@@ -1,0 +1,8 @@
+# Gate 0 Part 3: rerun the 0C depth scale check on Bistro interior. Does depth_far = 400 m still hold?
+base: configs/p0_hillside_bistro_int.yaml
+frames: 16
+variants:
+  bistro_int_far30: {convention.depth_far: 30.0}
+  bistro_int_far100: {convention.depth_far: 100.0}
+  bistro_int_far400: {convention.depth_far: 400.0}
+  bistro_int_depth_constant_white: {convention.depth_far: 1000000000.0}
