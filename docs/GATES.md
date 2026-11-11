@@ -162,6 +162,30 @@ What this does and does not show:
 - "Constant = frame mean" removes spatial information but keeps the average level. A different constant (for example all zeros) could have a larger effect. That was not measured.
 - One scene (Crytek Sponza), one environment model (Hillside), one trajectory. Whether the same holds on the replacement assets (Part 3) is to be checked.
 
+### Part 3: replacement assets and 0C rerun (PROVISIONAL, overnight 2026-11-12)
+
+- **Assets:** Amazon Lumberyard Bistro, **CC BY 4.0** (licence text read from `LICENSE.txt` inside the archive; `docs/ASSETS.md`). The interior is the indoor scene, the exterior the outdoor one. Intel Sponza was rejected because its licence file opens with "For personal use and educational use. Limited commercial use", which conflicts with the CC BY 4.0 text that follows. Crytek Sponza is retired.
+- **New evidence image `docs/img/gate0_frames.png`**, renders of Bistro only, frames 0, 6, 12, 17, 23, 29 (30 frame closed loop, seed 0, fp16, `depth_far = 400 m`). Rows from top to bottom:
+  - Bistro interior with Hillside weights (`runs/2026-11-12_043227_p0_hillside_bistro_int_gate0`): output, base colour, normals.
+  - Bistro exterior street with DowntownWest weights (`runs/2026-11-12_043359_p0_downtownwest_bistro_ext_gate0`): output, base colour, normals.
+  - Claude Code's observation, for the human to judge: both keep the scene layout, and both are stable over the 30 frames. The interior gets the warm lamp lit Hillside look. The exterior is darker and duller than a sunny street and drifts slightly darker after frame 0. Both show blocky, posterised colour areas.
+- **0C depth scale check on Bistro** (16 frames each). Only frame 0 has a lit Cycles render now, so "vs Cycles" uses frame 0 only. The temporal column is the mean LPIPS between consecutive outputs, which needs no ground truth.
+
+| Scene / weights | `depth_far` | LPIPS vs Cycles stand-in (frame 0) | LPIPS consecutive outputs | run |
+|---|---|---|---|---|
+| interior / Hillside | 30 m | 0.543 | **0.281** (unstable) | `2026-11-12_042541_p0c_bistro_int_far30` |
+| interior / Hillside | 100 m | 0.390 | 0.062 | `..._042642_..._far100` |
+| interior / Hillside | **400 m** | 0.385 | 0.064 | `..._042723_..._far400` |
+| interior / Hillside | constant white | 0.375 | 0.062 | `..._042804_..._depth_constant_white` |
+| exterior / DowntownWest | 30 m | 0.410 | 0.054 | `2026-11-12_042847_p0c_bistro_ext_far30` |
+| exterior / DowntownWest | 100 m | 0.369 | 0.061 | `..._042940_..._far100` |
+| exterior / DowntownWest | **400 m** | 0.369 | 0.063 | `..._043021_..._far400` |
+| exterior / DowntownWest | constant white | **0.468** | 0.094 | `..._043102_..._depth_constant_white` |
+| exterior, 400 m, no sky injection | 400 m | 0.369 | 0.063 | `..._043143_..._no_sky_inject` (identical: this view has no sky pixels) |
+
+- `depth_far = 400 m` stays a good choice on both scenes.
+- New: **outdoors the depth channel does matter.** Removing its information (constant white) is clearly worse (0.468 against 0.369). Indoors it still makes no difference. The input sensitivity table above was measured on Crytek Sponza indoors only; it was not rerun on Bistro tonight.
+
 Consequences for the project (Claude Code's reading, for the team to discuss):
 1. The geometry is not what the network renders from. That does not touch the method: reprojection and validity come from our float depth buffer, not from the network's input channels.
 2. It may matter for H3 (aligned versus unaligned conditioning). If the model leans on the previous frame and the base colour, feeding it a correctly warped previous frame could matter more than any G-buffer channel.

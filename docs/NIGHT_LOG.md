@@ -55,4 +55,20 @@ Choices:
   - (a3) Restarting mid schedule from the baseline's own x_s matches the uninterrupted run: LPIPS 2.9e-5 / 2.2e-5 / 4.2e-5 / 3.4e-4 for N = 8 / 6 / 4 / 2, PSNR 52 to 63 dB. So the timestep bookkeeping and solver restart are right. Schedule: 999, 899, ..., 100.
   - (a2) Informative: N = 10 starting from add_noise(warped, t = 999) instead of pure noise is LPIPS 0.009 from the baseline.
   - (b) Static camera, N = 2, aligned, 11 frames: LPIPS of each output against its previous output is 0.017 to 0.031, mean **0.021** (seed floor 0.063). 99.32% of pixels are valid, which is every covered pixel (the rest is sky through the windows).
+- **Private GitHub repo created and pushed** (04:31): `github.com/aarnav-kembhavi/warp-predict-refine`, visibility PRIVATE. Choice: pushed with the full history, which still contains the Crytek Sponza render in `b5994f1`. Reason: the repo is private, and removing it means rewriting history, which is forbidden tonight. It is on the morning decision list.
+- `docs/PUBLIC_AUDIT.md` written (read only; nothing changed in the history).
+
+## 04:25 to 04:37: Step 3 finished within the cap
+
+- Bistro exterior rendered (30 frames). It needs more than 8 GB of RAM, which works after the WSL memory raise.
+- 0C rerun and the new `docs/img/gate0_frames.png` (Bistro only); see GATES.md Part 3. Step 3 done at 04:35, within the 60 minute cap.
+- Choice: the Gate 0 image covers interior (Hillside) and exterior (DowntownWest), one block each, with rows output / base colour / normals. The lit Cycles row was dropped because only frame 0 has a lit render now.
+- Choice: sky handling for outdoor scenes is `sky_inject: prev` (fill sky pixels from the previous output; frame 0 from the stand-in). It was a no-op on the chosen street view (no sky pixels).
+
+## 04:36 to 04:37: Gate 3 dry run, then the overnight GPU chain
+
+- 5 frame dry run of all 11 methods on the fast turn (`runs/2026-11-12_043601_gate3_bistro_int_fast_turn`). Everything runs. Indicative only (4 frames): B1 k=4 is LPIPS 0.030 from B0; B2 N=4 aligned is 0.317; B2 N=4 unaligned is 0.075. This suggests aligned conditioning moves the output far from B0. Flicker is lower for B2.
+- Choice: no change to the method list (Step 6 is explicit, no scope expansion). The aligned vs unaligned question stays as the planned N = 4 ablation.
+- Launched `scripts/overnight_gpu_chain.sh` at 04:37: Gate 3 on slow_forward, fast_turn, static (each attempted at most twice), then `gate3_analyze.py`, then the oracle preview with a stride sized to end before 09:00.
+
 - **Exterior viewpoints:** picked automatically by ray casting (`scripts/blender_pick_views.py`). The first pass picked rooftops, so it is now filtered to street level. Chosen street view: eye (-18.46, 2.07, 4.48), forward (0.92, 0, 0.38). It shows cobbles, a café and the archway, with 100% coverage to 123 m.
