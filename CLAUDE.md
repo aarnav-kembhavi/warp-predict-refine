@@ -21,6 +21,9 @@ Project: Warp, Predict, Refine (WPR). Full plan in `PLAN.md`. Read it before wor
   Run with: `wsl -d Ubuntu -- bash scripts/wsl_run.sh <command...>` from the repo root.
 - The distro's systemd is broken and cold boots time out. Keep it alive with a background
   `wsl -d Ubuntu -- sleep infinity` before running anything; do not call `systemctl`/`systemd-analyze` (they hang).
+- Long jobs: `setsid nohup` inside a `wsl -d Ubuntu -- ...` call does NOT survive the call ending
+  (WSL kills the session's processes). Run long jobs from a WSL terminal the human keeps open, or as a
+  harness background task. `scripts/launch_detached.sh` only works from an interactive WSL shell.
 - Git is run from Windows. Line endings are LF (`.gitattributes`).
 - `third_party/FrameDiffuser` is a submodule and is never edited in place.
 - Model weights and the Hugging Face cache live in the WSL filesystem (`~/wpr_models`, `~/.cache/huggingface`), not in the repo.
