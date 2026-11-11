@@ -7,7 +7,7 @@ Writes into the output directory:
                          delta 0.126 and 0.063, PSNR, SSIM, valid / invalid LPIPS, flicker, ms p50 / p99
   gate3_equal_steps.md   B2 N vs B1 k at equal steps: mean LPIPS and frames within each delta
   gate3_lpips_vs_steps.png, gate3_lpips_vs_time.png
-  gate3_contact.png      frames 0, 50, 100, 149 for B0, B1 k=4, B2 N=4 (one block per trajectory)
+  gate3_contact.jpg      frames 0, 50, 100, 149 for B0, B1 k=4, B2 N=4 (one block per trajectory)
 """
 
 import json
@@ -167,8 +167,8 @@ def main():
         blocks.append(np.concatenate(rows, axis=0))
         blocks.append(np.full((16, blocks[-1].shape[1], 3), 255, np.uint8))
     sheet = Image.fromarray(np.concatenate(blocks[:-1], axis=0))
-    sheet.thumbnail((2048, 4096))
-    sheet.save(out / "gate3_contact.png", optimize=True)
+    sheet.thumbnail((1600, 3600))
+    sheet.save(out / "gate3_contact.jpg", quality=85)
     print("wrote", sorted(p.name for p in out.iterdir()))
 
 

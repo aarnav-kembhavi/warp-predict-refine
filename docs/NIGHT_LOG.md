@@ -71,4 +71,6 @@ Choices:
 - Choice: no change to the method list (Step 6 is explicit, no scope expansion). The aligned vs unaligned question stays as the planned N = 4 ablation.
 - Launched `scripts/overnight_gpu_chain.sh` at 04:37: Gate 3 on slow_forward, fast_turn, static (each attempted at most twice), then `gate3_analyze.py`, then the oracle preview with a stride sized to end before 09:00.
 
+- Mistake, logged: the new `docs/img/gate0_frames.png` was committed as a **14.9 MB PNG** (commit `43c7409`, pushed). It should have been a compressed JPEG. Since history cannot be rewritten tonight, it stays. If the history is rewritten for the Crytek image anyway, this blob can be dropped at the same time and a JPEG added. From now on, figures in docs/ are written as JPEG or as small PNG plots.
+
 - **Exterior viewpoints:** picked automatically by ray casting (`scripts/blender_pick_views.py`). The first pass picked rooftops, so it is now filtered to street level. Chosen street view: eye (-18.46, 2.07, 4.48), forward (0.92, 0, 0.38). It shows cobbles, a café and the archway, with 100% coverage to 123 m.
