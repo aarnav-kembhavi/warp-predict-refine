@@ -43,3 +43,16 @@ Choices:
 - **Frame 0** is shared by every method: the B0 output from the frame 0 stand-in. Methods diverge from frame 1.
 - **Timing.** The G-buffers of frames t-1 and t are moved to the GPU before the frame timer starts (they stand in for the rasterizer output). Warp methods include the PyTorch reference reprojection in their time. Frames 1 and 2 are excluded from the timing percentiles as warm up. This is not the full 20 warm up / 200 frame protocol, so the timings are indicative only.
 - **Irradiance channel.** Left as in the baseline (unaligned) for every method. Warping it is a separate ablation that was not requested.
+
+## 03:59 to 04:25: pack done, WSL restart, sanity checks
+
+- **Standard pack done:** `data/seq/bistro_interior/{slow_forward,fast_turn,static}`, 150 frames each, **4.4 GB** in total (1462, 1463, 1479 MiB). Unprojection check: worst pixel relative error 2.4e-3, 1.2e-2 and 4.2e-4 per trajectory; p99.9 at most 5.8e-5. The fast turn worst case is isolated edge pixels.
+- WSL restarted with 20 GB RAM / 8 GB swap (19 GiB visible). After the restart, systemd (PID 1) spins at about 100% of one CPU core and journald at about 20%. This was not investigated (out of scope). It costs one of 4 cores.
+- **First attempt at the sanity checks failed:** the run went past 10 minutes and the GPU spilled into shared memory (8 GB used). Cause: the manual step loop in check (a3) ran without `torch.no_grad()`, so autograd kept every activation. Fixed by running all scripts in `torch.inference_mode()`. The failed attempt left `runs/2026-11-12_040229_warp_start_checks` with no results. It is kept, since no data is deleted tonight.
+- A zombie `python` process (PID 367) from that attempt could not be killed. It holds no GPU memory (27 MiB used, 0%).
+- **Sanity checks pass** (`runs/2026-11-12_041541_warp_start_checks`):
+  - (a) N = 10 through the warp start path is **bit identical** to the baseline.
+  - (a3) Restarting mid schedule from the baseline's own x_s matches the uninterrupted run: LPIPS 2.9e-5 / 2.2e-5 / 4.2e-5 / 3.4e-4 for N = 8 / 6 / 4 / 2, PSNR 52 to 63 dB. So the timestep bookkeeping and solver restart are right. Schedule: 999, 899, ..., 100.
+  - (a2) Informative: N = 10 starting from add_noise(warped, t = 999) instead of pure noise is LPIPS 0.009 from the baseline.
+  - (b) Static camera, N = 2, aligned, 11 frames: LPIPS of each output against its previous output is 0.017 to 0.031, mean **0.021** (seed floor 0.063). 99.32% of pixels are valid, which is every covered pixel (the rest is sky through the windows).
+- **Exterior viewpoints:** picked automatically by ray casting (`scripts/blender_pick_views.py`). The first pass picked rooftops, so it is now filtered to street level. Chosen street view: eye (-18.46, 2.07, 4.48), forward (0.92, 0, 0.38). It shows cobbles, a café and the archway, with 100% coverage to 123 m.
