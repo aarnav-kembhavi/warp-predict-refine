@@ -6,8 +6,11 @@ FrameDiffuser uses (guidance scale 1.0, so no classifier free guidance, batch si
 `scripts/check_stock_equivalence.py` checks that this loop reproduces the stock pipeline.
 
 Known, deliberate differences from stock inference (see docs/CONVENTIONS.md):
-- the ControlLoRA VAE encode draws from the per frame generator instead of the global RNG;
-- each frame gets its own seeded generator instead of one generator shared by the whole sequence.
+- the ControlLoRA VAE encode draws from a per frame generator instead of the global RNG;
+- each frame gets its own seeded generators instead of one generator shared by the whole sequence;
+- since 2026-11-12 the initial noise and the VAE posterior sample use two separate per frame
+  generators (see `generators`), so all methods share the initial noise of a frame. Runs before that
+  date drew both from one generator; the Phase 0 numbers were measured with the old order.
 """
 
 from __future__ import annotations
@@ -140,14 +143,39 @@ class FrameDiffuser:
 
         gbuffer: (1, 10, H, W) in [-1, 1]. cond_latent: ControlLoRA condition, scaled latent.
         """
+        self.scheduler.set_timesteps(num_steps, device=self.device)
+        return self.denoise_from(gbuffer, cond_latent, num_steps, latents * self.scheduler.init_noise_sigma, 0, timer)
+
+    def schedule(self, num_steps: int) -> torch.Tensor:
+        """The timesteps of a `num_steps` schedule (resets the scheduler state)."""
+        self.scheduler.set_timesteps(num_steps, device=self.device)
+        return self.scheduler.timesteps
+
+    @torch.no_grad()
+    def denoise_from(
+        self,
+        gbuffer: torch.Tensor,
+        cond_latent: torch.Tensor,
+        num_steps: int,
+        sample: torch.Tensor,
+        start_index: int,
+        timer: StageTimer = _NULL_TIMER,
+    ) -> torch.Tensor:
+        """Run steps start_index .. num_steps-1 of a `num_steps` schedule from `sample`, which must
+        already be the noisy latent at timesteps[start_index].
+
+        The multistep solver state is reset here (set_timesteps clears the model output history,
+        lower_order_nums and last_sample), so the first step runs at order 1 and the corrector is
+        skipped; the step index is found from the timestep. PROVISIONAL, see warp_start.py.
+        """
         sched = self.scheduler
         sched.set_timesteps(num_steps, device=self.device)
-        latents = latents * sched.init_noise_sigma
+        latents = sample
         cond = gbuffer.to(dtype=self.controlnet.dtype)
         embeds = self.prompt_embeds
         extra = [cond_latent.to(self.unet.dtype)]
 
-        for t in sched.timesteps:
+        for t in sched.timesteps[start_index:]:
             model_in = sched.scale_model_input(latents, t)
             with timer.stage("controlnet"):
                 down, mid = self.controlnet(
@@ -174,6 +202,16 @@ class FrameDiffuser:
                 latents = sched.step(noise_pred, t, latents, return_dict=False)[0]
         return latents
 
+    def generators(self, seed: int):
+        """(noise generator, VAE posterior generator) for one frame.
+
+        The initial noise has its own generator so that every method draws the same noise for a
+        given frame, whether or not it runs a VAE encode first (shared seed rule, Gate 0 decision 2).
+        """
+        noise_gen = torch.Generator(device=self.device).manual_seed(int(seed))
+        vae_gen = torch.Generator(device=self.device).manual_seed(int(seed) + 0x5EED)
+        return noise_gen, vae_gen
+
     @torch.no_grad()
     def render_frame(
         self,
@@ -187,11 +225,11 @@ class FrameDiffuser:
 
         Returns (image (1, 3, H, W) float32 in [0, 1], final latent).
         """
-        gen = torch.Generator(device=self.device).manual_seed(int(seed))
+        noise_gen, vae_gen = self.generators(seed)
         with timer.stage("vae_encode"):
-            cond_latent = self.encode_image(prev_image01, generator=gen)
+            cond_latent = self.encode_image(prev_image01, generator=vae_gen)
         with timer.stage("noise_init"):
-            noise = self.initial_noise(gen, gbuffer.shape[-2], gbuffer.shape[-1])
+            noise = self.initial_noise(noise_gen, gbuffer.shape[-2], gbuffer.shape[-1])
         latents = self.denoise(gbuffer, cond_latent, num_steps, noise, timer)
         with timer.stage("vae_decode"):
             image = self.decode_latent(latents)

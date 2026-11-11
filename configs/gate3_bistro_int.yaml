@@ -1,0 +1,29 @@
+# PROVISIONAL Gate 3 runs (overnight 2026-11-12). Standard pack: Bistro interior, INTERFACES v1.
+name: gate3_bistro_int
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [slow_forward, fast_turn, static]
+frames: 150
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+methods:
+  - {name: B0, kind: noise, steps: 10}
+  - {name: B1_k2, kind: noise, steps: 2}
+  - {name: B1_k4, kind: noise, steps: 4}
+  - {name: B1_k6, kind: noise, steps: 6}
+  - {name: B1_k8, kind: noise, steps: 8}
+  - {name: B2_N2, kind: warp, steps: 2, mode: pixel_aligned}
+  - {name: B2_N4, kind: warp, steps: 4, mode: pixel_aligned}
+  - {name: B2_N6, kind: warp, steps: 6, mode: pixel_aligned}
+  - {name: B2_N8, kind: warp, steps: 8, mode: pixel_aligned}
+  - {name: B2_N4_unaligned, kind: warp, steps: 4, mode: pixel_unaligned}
+  - {name: B2_N4_latent, kind: warp, steps: 4, mode: latent_aligned}
+contact_frames: [0, 50, 100, 149]

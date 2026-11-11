@@ -1,0 +1,45 @@
+# NIGHT_LOG.md: unattended run, night of 2026-11-12
+
+**Everything produced tonight is PROVISIONAL.** No gate is signed, nothing is made public, git history is not
+rewritten, nothing is force pushed, no data is deleted. fp16 only. One shared seed per frame.
+Hard stop for new GPU jobs: 09:00 local.
+
+Entries are in time order. "Choice" = a decision made on the human's behalf, with the reason.
+
+## 03:37 start
+
+State when the overnight instructions arrived (from the earlier session the same night):
+- Step 1 (decisions in GATES.md): **done** before the run (commit `6ff9f8c`).
+- Step 2 (input sensitivity on Crytek Sponza): **done**. Table in GATES.md, run `runs/2026-11-12_030425_p0_input_sensitivity`.
+- Step 3 (assets): licences read from the archives. Bistro (CC BY 4.0) is chosen; Intel Sponza is rejected (conflicting header). Details in `docs/ASSETS.md`. The Bistro exterior was OOM killed under the 8 GB WSL limit. The human approved raising it to 20 GB plus 8 GB swap earlier tonight. `.wslconfig` is edited, and `wsl --shutdown` is pending until the pack render finishes.
+- Step 4: INTERFACES.md v1 draft written. Pack render running: Bistro interior slow_forward done (1462 MiB, unprojection check max rel err 2.4e-3, p99.9 2.4e-5); fast_turn and static in progress.
+- Step 8: audit run (read only), README / LICENSE / THIRD_PARTY / .gitignore / smoke test / HARDWARE / CONTRIBUTIONS / explorations / results / CODEOWNERS draft written and committed. No GitHub repo yet.
+- Free disk at start: C: 65.2 GB, WSL ext4 916 GB.
+
+Choices:
+- **Licence.** The human picked MIT in the question dialog earlier tonight (before the overnight run). LICENSE is MIT. It is still listed for confirmation in the morning report, as the overnight instructions ask.
+- **Standard pack scene.** Bistro interior, because the plan's Phase 3 starts with an indoor scene with Hillside weights, and it is the scene that fits in RAM. Viewpoints were picked from four rendered candidates: slow_forward and fast_turn from (1.0, 1.85, -4.0) facing +X (bar area), static at (5.7, 1.85, 3.0) facing -Z (dining room).
+- **Step 3 time cap.** The 60 minute cap is counted from 03:37, so until 04:37. If the exterior is not rendered by then, the outdoor check is skipped for tonight.
+
+## 03:40 to 03:50: Step 5 code (no GPU)
+
+Written (all PROVISIONAL, for the track owners to take over):
+- `src/wpr/reproject/reproject.py`: PyTorch reference `reproject()` per INTERFACES v1. Tests in `tests/test_reproject.py`, 6 of 6 pass:
+  - static camera: 100% valid, exact
+  - translation: warped base colour vs rendered base colour PSNR above 35 dB on valid pixels, motion exactly 1.8 px
+  - out of bounds strip width for a 10° turn, within 1 px of the analytic count
+  - disocclusion behind an edge
+  - sky
+- `src/wpr/seqio.py`: loads an INTERFACES pack.
+- `src/wpr/eval/metrics.py` (LPIPS, PSNR, SSIM, each also masked by valid / invalid), `src/wpr/eval/flicker.py`.
+- `src/wpr/diffusion/warp_start.py`, `src/wpr/diffusion/methods.py`, `scripts/warp_start_checks.py`, `scripts/gate3_run.py`.
+
+Choices:
+- **Validity thresholds.** `tau_d = 0.02` relative depth on all 4 bilinear taps, `tau_n = 30°`, `tau_c = 0.08` (Euclidean, linear base colour). Picked by hand, not tuned. Rule 9 is respected because nothing has been tuned on any data.
+- **Exactness test.** Runs with the colour test disabled (`tau_c = inf`). Otherwise the colour test would remove exactly the pixels the test is meant to check.
+- **Fill for invalid pixels in the warp start image.** Current base colour (display encoded) times the median ratio luminance(warped) / luminance(base colour) over valid pixels. Reason: it gives the denoiser a plausible start at about the right brightness instead of stale or black pixels. The alternative (leaving the stale warped colour) was not tried.
+- **Latent space warp.** The 8x8 average of the pixel sampling grid. Latent pixels whose 8x8 block is not fully valid start from z0 = 0 before noising.
+- **Shared noise.** The initial noise now has its own per frame generator, separate from the VAE posterior sample. Otherwise the latent warp ablation (which does no VAE encode) would draw different noise from the other methods, breaking the shared seed rule. B0 therefore draws a different (equally distributed) noise sample than in Phase 0. The Phase 0 numbers are not affected.
+- **Frame 0** is shared by every method: the B0 output from the frame 0 stand-in. Methods diverge from frame 1.
+- **Timing.** The G-buffers of frames t-1 and t are moved to the GPU before the frame timer starts (they stand in for the rasterizer output). Warp methods include the PyTorch reference reprojection in their time. Frames 1 and 2 are excluded from the timing percentiles as warm up. This is not the full 20 warm up / 200 frame protocol, so the timings are indicative only.
+- **Irradiance channel.** Left as in the baseline (unaligned) for every method. Warping it is a separate ablation that was not requested.
