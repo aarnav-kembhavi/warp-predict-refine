@@ -1,0 +1,8 @@
+# Phase 0C round 3: LPIPS was still falling at depth_far = 400 m. Find where it stops.
+base: configs/p0_hillside_sponza_fp16.yaml
+frames: 16
+variants:
+  depth_far800: {convention.depth_far: 800.0}
+  depth_far1600: {convention.depth_far: 1600.0}
+  depth_far400_reciprocal_d0_50: {convention.depth_mode: reciprocal, convention.depth_d0: 50.0}
+  depth_constant_white: {convention.depth_far: 1000000000.0}   # control: depth carries no information

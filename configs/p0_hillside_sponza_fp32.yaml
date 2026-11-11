@@ -11,7 +11,8 @@ steps: 10
 seed: 0
 frames: 30
 exposure: auto
-convention: {}
+convention:
+  depth_far: 400.0
 timing:
   warmup_frames: 20
   timed_frames: 200

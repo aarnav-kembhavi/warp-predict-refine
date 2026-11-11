@@ -12,8 +12,10 @@ steps: 10
 seed: 0
 frames: 30
 exposure: auto
-# Empty = FDConvention defaults (src/wpr/raster/gbuffer_io.py)
-convention: {}
+# FDConvention defaults (src/wpr/raster/gbuffer_io.py) except the depth scale chosen in 0C
+# (rounds 1-3, runs 2026-11-11_1912* .. _1928*): depth_far 400 m.
+convention:
+  depth_far: 400.0
 # Timing run settings (scripts/profile_baseline.py)
 timing:
   warmup_frames: 20

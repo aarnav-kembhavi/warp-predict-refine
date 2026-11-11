@@ -1,0 +1,19 @@
+# Phase 0C: perturb one convention at a time around the default (PLAN.md 0C).
+# Each variant becomes its own run directory with the fully resolved config.
+base: configs/p0_hillside_sponza_fp16.yaml
+frames: 16
+variants:
+  default: {}
+  depth_reciprocal: {convention.depth_mode: reciprocal}
+  depth_log: {convention.depth_mode: log_inv}
+  depth_far100: {convention.depth_far: 100.0}
+  depth_far15: {convention.depth_far: 15.0}
+  depth_farbright: {convention.depth_mode: linear}          # control: opposite polarity
+  normal_half: {convention.normal_remap: half}
+  normal_camera: {convention.normal_space: camera, convention.normal_axes: gltf}
+  normal_gltf_axes: {convention.normal_axes: gltf}           # up = green instead of blue
+  normal_srgb: {convention.srgb_normals: true}
+  basecolor_linear: {convention.srgb_basecolor: false}
+  env_downtownwest:
+    env: DowntownWest
+    prompt: "A mid-western downtown shopping street on a sunny day, colorful storefronts, urban architecture"

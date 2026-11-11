@@ -1,0 +1,10 @@
+# Phase 0C round 2: depth_far was the dominant convention in round 1 (30 m -> 100 m).
+# Bracket it, and test whether the round-1 runner-up (linear base colour) adds on top.
+base: configs/p0_hillside_sponza_fp16.yaml
+frames: 16
+variants:
+  depth_far50: {convention.depth_far: 50.0}
+  depth_far200: {convention.depth_far: 200.0}
+  depth_far400: {convention.depth_far: 400.0}
+  far100_basecolor_linear: {convention.depth_far: 100.0, convention.srgb_basecolor: false}
+  far100_normal_gltf_axes: {convention.depth_far: 100.0, convention.normal_axes: gltf}

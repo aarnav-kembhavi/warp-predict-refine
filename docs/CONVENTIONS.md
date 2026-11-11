@@ -25,7 +25,10 @@ Submodule commit: `b39f9af5bd3171d53c1e1fd0fb4bec839346cbdc` ("Initial release",
 - Hard constraint from code: **sky is black in depth.** The sky mask is `basecolor < 10/255 AND depth < 10/255` (`gbuffer_masking_utils.py:56-61`, paper Eq. 2).
 - Visual evidence, paper Figure 3 (`images/gbuffer_figure.png`, depth tiles): **near is bright, far is darker, sky is black.** Pixel values read off the frame 1 depth tile: nearest ground about 0.95, ground near the horizon about 0.80, buildings 0.5 to 0.75, the most distant structure about 0.29. So depth is a decreasing function of distance that does not reach 1.0 at the nearest visible ground.
 - Not recoverable from a figure: whether the curve is linear (`1 - d/far`), reciprocal or logarithmic, and its scale. A fit of the ground plane profile did not separate the models (rmse 0.011 linear-inverted versus 0.006 inverse, with the horizon row as a free parameter; figure analysis, not a logged run).
-- Our default for 0C: `depth_mode=linear_inv`, `depth_far=30 m` (`FDConvention`). The alternatives (`reciprocal`, `log_inv`, different `depth_far`) are the 0C perturbations.
+- **0C result [V-run]:** with Hillside weights on Sponza, the depth scale is the convention that matters most, and the model wants depth **near white** at indoor distances. LPIPS against the Cycles proxy (16 frames, frames 1 to 15) by `depth_far` (linear_inv): 15 m 0.733, 30 m 0.684, 50 m 0.605, 100 m 0.521, 200 m 0.466, 400 m 0.451, 800 m 0.445, 1600 m 0.444. Opposite polarity (far bright) 0.719; reciprocal and log curves at the same scales are worse than linear. **Control: constant white depth (no depth information) scores 0.443**, the same as 1600 m.
+- Interpretation (ours): the Unreal exports probably normalise depth over a far range of hundreds of metres or more, so indoor geometry sits close to 1.0, and the model has learned to use the depth channel very little at that scale. At 400 m Sponza's 0.35 to 24 m range maps to about 0.94 to 1.0 (roughly 15 levels in 8 bit).
+- **Chosen for the rest of Phase 0: `linear_inv`, `depth_far = 400 m`.** It is within 0.008 LPIPS of the no-information control while still carrying some depth. Our reprojection never reads this channel (it uses the float depth buffer), so this choice only affects the network input.
+- Runs: `runs/2026-11-11_191249_p0c_default` to `runs/2026-11-11_192829_p0c_depth_constant_white` (configs `configs/p0c_perturbations*.yaml`).
 
 ### 2. Normal encoding  **[resolved from the paper's Figure 3, pending 0C confirmation]**
 - Loaded as RGB PNG, bilinear resize, mapped to [-1, 1]. No decode anywhere in the code. Paper text says only "Normals (3 channels)".
@@ -33,10 +36,12 @@ Submodule commit: `b39f9af5bd3171d53c1e1fd0fb4bec839346cbdc` ("Initial release",
 - Conclusion: the PNG holds the **raw world space normal with negative components clipped to 0**, in Unreal's frame (Z up, so blue = up). This is what a post process material writing `SceneTexture:WorldNormal` straight to Emissive produces.
 - Mapping from our glTF world frame (+Y up, right handed) to Unreal (+Z up, left handed): `(x, y, z)_gltf -> (x, z, y)_unreal`. The assignment of the two horizontal axes is arbitrary (it is a rotation/mirror of the scene about the vertical), only "up = blue" is fixed.
 - Whether the stored values are sRGB encoded cannot be told from saturated colours; `srgb_normals` is a 0C perturbation.
+- **0C result [V-run]** (at `depth_far = 30 m`): normal variants changed LPIPS by at most 0.04 (default 0.684; half remap 0.661, camera space 0.658, glTF axes i.e. up = green 0.641, sRGB 0.686). At `depth_far = 100 m`, glTF axes 0.511 versus Unreal axes 0.521. These differences are small next to the depth effect and also next to the seed noise (to be measured in 0B), so the normal convention is **not resolved by measurement**. We keep the convention read off the paper's figures (Unreal axes, clipped).
 
 ### 3. Base colour, roughness, metallic  **[partly V-code]**
 - Base colour: RGB PNG. Roughness, metallic: 8 bit grey (`.convert("L")`). Metallic is optional; missing means all black (`inference.py:526-529`). All mapped to [-1, 1].
-- Colour space (sRGB or linear) is not stated in code or paper. **[OPEN]**, tested in 0C.
+- Colour space (sRGB or linear) is not stated in code or paper. 0C [V-run]: linear base colour scored 0.585 versus sRGB 0.684 at `depth_far = 30 m`, but 0.522 versus 0.521 at `depth_far = 100 m`. No difference once depth is fixed. We keep **sRGB** (what a PNG export of Unreal's BaseColor normally holds). Not resolved by measurement.
+- Environment weights: DowntownWest (outdoor) scored 0.494 at `depth_far = 30 m`, versus 0.684 for Hillside. It renders Sponza as a sunlit daytime scene. Hillside stays the indoor choice as the plan specifies; DowntownWest at the chosen depth scale was not measured.
 
 ### 4. Sky mask rule  **[V-code]**
 - `mask = all(basecolor < 10) & (depth < 10)` on 8 bit values. Where true, base colour is **replaced by the pixels of an "injection" image** (`fill_black_pixels_in_basecolor`).
