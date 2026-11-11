@@ -1,0 +1,17 @@
+# Phase 0B: same as p0_hillside_sponza_fp16 but full precision, for the fp32 timing column.
+name: p0_hillside_sponza_fp32
+sequence: data/gbuffers/raw/sponza_nave_slow_forward_60
+scene: sponza
+trajectory: slow_forward
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp32
+steps: 10
+seed: 0
+frames: 30
+exposure: auto
+convention: {}
+timing:
+  warmup_frames: 20
+  timed_frames: 200

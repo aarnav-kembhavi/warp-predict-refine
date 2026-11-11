@@ -1,0 +1,25 @@
+# Phase 0 baseline: unmodified FrameDiffuser (B0), Hillside weights, Blender Sponza G-buffers.
+name: p0_hillside_sponza_fp16
+sequence: data/gbuffers/raw/sponza_nave_slow_forward_60
+scene: sponza
+trajectory: slow_forward
+resolution: 512
+env: Hillside
+# Prompt shipped for Hillside in third_party/FrameDiffuser/inference_configs.json
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+steps: 10
+seed: 0
+frames: 30
+exposure: auto
+# Empty = FDConvention defaults (src/wpr/raster/gbuffer_io.py)
+convention: {}
+# Timing run settings (scripts/profile_baseline.py)
+timing:
+  warmup_frames: 20
+  timed_frames: 200
+# Noise floor settings (scripts/noise_floor.py)
+noise_floor:
+  frames: 50
+  seed_a: 0
+  seed_b: 1
