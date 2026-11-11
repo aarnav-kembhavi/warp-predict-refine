@@ -5,6 +5,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export TQDM_DISABLE=1
 export HF_HUB_DISABLE_PROGRESS_BARS=1
+export PYTHONUNBUFFERED=1
 bash "$HERE/wsl_run.sh" python -W ignore "$@" 2>&1 \
-  | grep -v -E 'should be kept in float32|were passed to ControlNetModelEx|^\s*$|deprecate\(|load_state_dict'
+  | grep --line-buffered -v -E 'should be kept in float32|were passed to ControlNetModelEx|^\s*$|deprecate\(|load_state_dict|No LoRA keys'
 exit "${PIPESTATUS[0]}"
