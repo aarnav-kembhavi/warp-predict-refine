@@ -77,10 +77,24 @@ Types:
 
 ## 4. Feature vector
 
-To be defined by Track E (TEAM_PLAN.md Section 4). Starting point is PLAN.md Phase 2 task 3:
-fraction valid, fraction disoccluded, fraction out of bounds, mean and p95 motion, depth edge
-density, mean specular risk over valid pixels, camera translation and rotation magnitude, frames
-since last full refresh, previous step count, runtime residual.
+Track E defines the names and order in `src/wpr/eval/features.py`:
+
+1. `frac_valid`
+2. `frac_disoccluded`
+3. `frac_out_of_bounds`
+4. `motion_mean`
+5. `motion_p95`
+6. `depth_edge_density`
+7. `spec_risk_mean_valid`
+8. `camera_translation`
+9. `camera_rotation`
+10. `frames_since_refresh`
+11. `previous_steps`
+12. `runtime_residual`
+
+`frame_features()` returns these as a finite float32 tensor. The first nine
+values come from the current `WarpResult` and camera poses; the final three
+are supplied through controller state.
 
 ## 5. Results files
 
