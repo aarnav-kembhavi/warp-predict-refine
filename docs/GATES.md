@@ -269,7 +269,21 @@ Protocol (`scripts/input_sensitivity.py`):
 What this does and does not show:
 - It tests the G-buffer channels with the previous frame held fixed. It does not test the other conditioning path, the ControlLoRA previous frame latent. That path plus the base colour may carry almost all the information the model uses.
 - "Constant = frame mean" removes spatial information but keeps the average level. A different constant (for example all zeros) could have a larger effect. That was not measured.
-- One scene (Crytek Sponza), one environment model (Hillside), one trajectory. Whether the same holds on the replacement assets (Part 3) is to be checked.
+- One scene (Crytek Sponza), one environment model (Hillside), one trajectory. The repeat on the replacement indoor asset is below.
+
+**Repeat on Bistro interior (PROVISIONAL, overnight).** Run `runs/2026-11-12_073025_p0_input_sensitivity_bistro_int`. Same protocol, first 30 frames of the slow_forward pack sequence.
+
+| Input replaced by a constant | LPIPS mean | median | mean / 0.063 floor | frames above floor |
+|---|---|---|---|---|
+| (none, seed 1 instead of 0) | 0.055 | 0.049 | 0.87 | 10% |
+| **Base colour (mid grey)** | **0.468** | 0.467 | **7.4** | **100%** |
+| Normals | 0.049 | 0.041 | 0.77 | 10% |
+| Metallic | 0.020 | 0.016 | 0.31 | 3% |
+| Depth | 0.0019 | 0.0016 | 0.03 | 0% |
+| Roughness | 0.0017 | 0.0015 | 0.03 | 0% |
+| Irradiance | 0.0004 | 0.0002 | 0.006 | 0% |
+
+**Same verdict on Bistro interior: the model uses the base colour and nothing else above the seed noise.** Normals come closest (0.049 against 0.055 for the seed alone), but stay below the seed difference.
 
 ### Part 3: replacement assets and 0C rerun (PROVISIONAL, overnight 2026-11-12)
 

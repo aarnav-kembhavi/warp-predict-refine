@@ -9,7 +9,7 @@ Repo: `github.com/aarnav-kembhavi/warp-predict-refine` (**PRIVATE**), `main` pus
 | Step | Status |
 |---|---|
 | 1 Decisions in GATES.md | Done (delta 0.126 / 0.063, shared seed, fp16, Gate 0 unsigned). |
-| 2 Input sensitivity | Done on Crytek Sponza; repeated on Bistro interior: __BISTRO_SENS_STATUS__ |
+| 2 Input sensitivity | Done on Crytek Sponza; repeated on Bistro interior after the Gate 3 runs (`runs/2026-11-12_073025_p0_input_sensitivity_bistro_int`). |
 | 3 Assets | Done in time (04:35). **Bistro (CC BY 4.0)** replaces Crytek Sponza; Intel Sponza rejected (conflicting licence header). 0C rerun; new `docs/img/gate0_frames.png`. Needed WSL RAM raised to 20 GB (approved by you before the night). |
 | 4 INTERFACES v1 + pack | Done. `docs/INTERFACES.md` v1 draft; pack `data/seq/bistro_interior/{slow_forward,fast_turn,static}`, 150 frames each, float depth/normals/basecolor/roughness/metallic, OpenCV poses, `fd/` PNGs. **Size 4.4 GB.** |
 | 5 Reference code | Done: fd_wrapper (GPU tensors), PyTorch `reproject()` (6/6 analytic tests incl. PSNR > 35 dB exactness and static 100% valid), warp_start, metrics (LPIPS/PSNR/SSIM, valid/invalid split), flicker. Sanity checks (a) bit-identical and (b) static N=2 close to previous frame: **pass**. |
@@ -25,7 +25,8 @@ is interior only); full timing protocol (timings are indicative).
 On Crytek Sponza indoors the model uses **the base colour and practically nothing else from the
 G-buffer**: base colour to mid grey changes the output by 9.6x the seed floor; normals, roughness,
 metallic, depth and irradiance each change it by less than the seed does (irradiance: no measurable
-effect). __BISTRO_SENS_SENTENCE__ Outdoors (Bistro exterior, DowntownWest), the depth channel does
+effect). Bistro interior gives the same answer: base colour 7.4x the floor, normals 0.049 against
+0.055 for the seed alone, everything else at or below 0.02. Outdoors (Bistro exterior, DowntownWest), the depth channel does
 matter in the 0C check (constant depth clearly worse).
 
 ## 3. Provisional Gate 3: does warp start beat from-noise at equal steps?

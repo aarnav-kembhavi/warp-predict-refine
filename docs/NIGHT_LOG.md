@@ -73,4 +73,15 @@ Choices:
 
 - Mistake, logged: the new `docs/img/gate0_frames.png` was committed as a **14.9 MB PNG** (commit `43c7409`, pushed). It should have been a compressed JPEG. Since history cannot be rewritten tonight, it stays. If the history is rewritten for the Crytek image anyway, this blob can be dropped at the same time and a JPEG added. From now on, figures in docs/ are written as JPEG or as small PNG plots.
 
+## 04:37 to 07:29: overnight GPU chain
+
+- Gate 3: slow_forward 04:37 to 05:18, fast_turn 05:18 to 05:59, static 05:59 to 06:40. All 11 methods ran on the first attempt, no failures. Analysis written to `docs/gate3/`.
+- Oracle preview 06:40 to 07:29. The time budget allowed stride 1 (all 149 frames per trajectory).
+- Results and reading: GATES.md, "Gate 3 (PROVISIONAL preview)".
+
+## 07:30 to 07:38: input sensitivity on Bistro interior
+
+- Choice: re-ran Step 2 on the new indoor asset with the time left (10 min GPU, config already in the repo). Reason: the scene changed after Step 2, and the verdict should hold on the scene actually used. Same verdict (GATES.md).
+- 07:38: no further GPU jobs were started. Nothing left in tonight's list needs the GPU. Drift guard and unaligned B2 at other N would be new scope.
+
 - **Exterior viewpoints:** picked automatically by ray casting (`scripts/blender_pick_views.py`). The first pass picked rooftops, so it is now filtered to street level. Chosen street view: eye (-18.46, 2.07, 4.48), forward (0.92, 0, 0.38). It shows cobbles, a café and the archway, with 100% coverage to 123 m.
