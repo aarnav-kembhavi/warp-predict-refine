@@ -48,3 +48,26 @@ A constant white depth control scores 0.443. Normal and base colour variants cha
 0.05 once depth is fixed. Details and all run ids: `docs/CONVENTIONS.md`.
 
 Gate 0 evidence and open decisions: `docs/GATES.md`.
+
+### Input sensitivity (Crytek Sponza, 30 frames, same previous frame)
+
+Replacing base colour with mid grey changes the output by LPIPS 0.608 (9.6x the seed floor). Normals
+0.027, metallic 0.014, roughness 0.010, depth 0.006, irradiance 0.0003, all below the 0.060 seed only
+row. Run `runs/2026-11-12_030425_p0_input_sensitivity`. Bistro interior repeat: see `docs/GATES.md`.
+
+## Phase 3 (PROVISIONAL preview, overnight 2026-11-12)
+
+Bistro interior pack, Hillside, fp16, closed loop, shared seed per frame. Full tables in
+`docs/gate3/gate3_table.md`, discussion in `docs/GATES.md` (Gate 3 preview).
+
+| Mean LPIPS vs B0 | slow_forward | fast_turn | static |
+|---|---|---|---|
+| B1 k = 4 | 0.053 | 0.029 | 0.149 |
+| B2 N = 4 (aligned, pixel) | 0.296 | 0.296 | 0.553 |
+| B2 N = 4 unaligned | 0.095 | 0.065 | 0.557 |
+| B2 N = 4 latent warp | 0.670 | 0.571 | 0.415 |
+
+Median frame time: B0 2.42 s; k or N = 4: 1.18 s (B1), 1.19 s (B2). Indicative timing only.
+
+Oracle preview (`runs/2026-11-12_064020_oracle_preview`): at delta 0.126, 96% (slow_forward) and 100%
+(fast_turn) of frames need N >= 8; static 1%.
