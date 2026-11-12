@@ -129,6 +129,115 @@ Convention details: `docs/CONVENTIONS.md`, questions 1 to 3.
 
 Phase 1 does not start until Gate 0 is signed.
 
+## Gate 3 (PROVISIONAL preview, overnight 2026-11-12; NOT a gate decision)
+
+Status: **provisional evidence only.** It was run ahead of Gate 0 being signed and before Phases 1 and 2
+(it uses the Blender pack and the PyTorch reference reprojection). Thresholds were fixed before the runs:
+`delta = 0.126` (primary) and `0.063` (strict).
+
+Setup: Bistro interior pack (INTERFACES v1), slow_forward / fast_turn / static, 150 frames each. Hillside
+weights, fp16, one shared seed per frame, every method closed loop, frame 0 shared. B2 uses pixel space
+warp and aligned conditioning (`src/wpr/diffusion/warp_start.py`). Fidelity is LPIPS (AlexNet) against
+B0 for the same frame and seed. Runs:
+- `runs/2026-11-12_043738_gate3_bistro_int_slow_forward`
+- `runs/2026-11-12_051825_gate3_bistro_int_fast_turn`
+- `runs/2026-11-12_055924_gate3_bistro_int_static`
+
+Tables, plots and contact sheet are in `docs/gate3/` (`gate3_table.md`, `gate3_equal_steps.md`, `gate3_lpips_vs_steps.png`, `gate3_lpips_vs_time.png`, `gate3_contact.jpg`).
+
+Sanity checks before the runs passed (`runs/2026-11-12_041541_warp_start_checks`):
+- N = 10 through the warp path is bit identical to B0.
+- A mid schedule restart reproduces the uninterrupted run (LPIPS at most 3.4e-4).
+- Static, N = 2, single step from a fixed previous frame: output stays within LPIPS 0.021 of it.
+
+### Equal steps, mean LPIPS against B0 (fraction of frames within 0.126 / 0.063)
+
+| Trajectory | k = N | B1 from noise | B2 warp start | B2 / B1 |
+|---|---|---|---|---|
+| slow_forward | 2 | 0.132 (0.15 / 0.00) | 0.419 (0.00 / 0.00) | 3.2 |
+| slow_forward | 4 | **0.053 (1.00 / 0.93)** | 0.296 (0.00 / 0.00) | 5.6 |
+| slow_forward | 8 | 0.018 (1.00 / 1.00) | 0.200 (0.00 / 0.00) | 11.1 |
+| fast_turn | 2 | 0.117 (0.72 / 0.00) | 0.402 (0.00 / 0.00) | 3.4 |
+| fast_turn | 4 | **0.029 (1.00 / 1.00)** | 0.296 (0.00 / 0.00) | 10.2 |
+| fast_turn | 8 | 0.002 (1.00 / 1.00) | 0.215 (0.00 / 0.00) | 101.7 |
+| static | 2 | 0.227 (0.02 / 0.01) | 0.600 (0.03 / 0.01) | 2.6 |
+| static | 4 | 0.149 (0.16 / 0.05) | 0.553 (0.03 / 0.01) | 3.7 |
+| static | 8 | 0.108 (0.67 / 0.12) | 0.426 (0.03 / 0.01) | 4.0 |
+
+N = 6 rows and the full metric set (PSNR, SSIM, valid / invalid split, flicker, timings) are in `docs/gate3/gate3_table.md`.
+
+N = 4 ablations, mean LPIPS against B0:
+
+| Trajectory | B2 aligned (pixel) | B2 unaligned (pixel) | B2 aligned latent warp |
+|---|---|---|---|
+| slow_forward | 0.296 | 0.095 | 0.670 |
+| fast_turn | 0.296 | 0.065 | 0.571 |
+| static | 0.553 | 0.557 | 0.415 |
+
+Flicker (L1 against the geometry warped previous output, valid pixels), B0 against B2 N = 4:
+slow_forward 0.0222 against 0.0192, fast_turn 0.0295 against 0.0132, static 0.0215 against 0.0185.
+
+Median frame time (indicative, not the full protocol):
+- B0 about 2.42 s.
+- k = N = 2 / 4 / 6 / 8: B1 0.76 / 1.18 / 1.59 / 2.01 s; B2 0.77 / 1.19 / 1.60 / 2.02 s.
+- The warp path costs about 10 ms more than from noise at equal steps.
+
+### Against the PLAN.md Gate 3 rules
+
+- **Pass** needs B2 median LPIPS at N = 4 to be at most half of B1 k = 4. Measured ratios: 5.7 (slow_forward), 9.3 (fast_turn), 3.9 (static). **Not met on any trajectory.**
+- **Fail type 1** ("from-noise few step is already within delta"): **met on 2 of 3 trajectories.**
+  - B1 k = 4 is within 0.126 on 100% of frames for slow_forward and fast_turn, and within 0.063 on 93% and 100%.
+  - Its mean LPIPS (0.053 and 0.029) is below the closed loop seed noise floor measured in Phase 0 (0.107). By rule 2 of TEAM_PLAN.md Section 5 it is therefore indistinguishable from B0.
+  - On static, B1 k = 4 is not within delta (0.149, 16% of frames).
+- **Fail type 2** ("warp start at low N shows artifacts or drift on every trajectory"): **also met.** The contact sheet shows:
+  - B2 N = 4 invents a hexagonal floor tiling and smears textures on slow_forward.
+  - It darkens and over-saturates on fast_turn.
+  - It collapses into coloured block artefacts that compound over time on static.
+  - The plan says to try N of at least 4 and the drift guard once. N = 6 and 8 are in the table and remain far from B0. **The drift guard was not run** (it belongs to Phase 4).
+- Flicker for B2 is lower than B0 on all three trajectories. That fits B2 copying its own warped previous frame, so on its own it is not a quality signal.
+
+### Oracle preview (PROVISIONAL), same warped start
+
+Run `runs/2026-11-12_064020_oracle_preview`, stride 1. For every frame, the previous frame is the B0 output, and B2 (aligned, pixel) runs at N = 2, 4, 6, 8, 10 from that one start.
+
+| Trajectory | delta | Oracle N distribution | N >= 8 |
+|---|---|---|---|
+| slow_forward | 0.126 | 6: 4%, 8: 65%, 10: 31% | 96% |
+| slow_forward | 0.063 | 10: 1%, >10: 99% | 100% |
+| fast_turn | 0.126 | 8: 12%, 10: 87%, >10: 1% | 100% |
+| fast_turn | 0.063 | 10: 12%, >10: 88% | 100% |
+| static | 0.126 | 2: 99%, 10: 1% | 1% |
+| static | 0.063 | 2: 67%, 4: 3%, 6: 2%, 8: 1%, 10: 26% | 28% |
+
+- Mean LPIPS by N (2 / 4 / 6 / 8 / 10):
+  - slow_forward: 0.204 / 0.188 / 0.152 / 0.123 / 0.081
+  - fast_turn: 0.219 / 0.203 / 0.174 / 0.153 / 0.078
+  - static: 0.052 / 0.050 / 0.048 / 0.046 / 0.001
+- **The "no headroom" condition of PLAN.md Phase 4 (more than about 70% of frames need N >= 8) holds on both moving trajectories at both deltas.**
+- Even N = 10 differs from B0 by about 0.08 on the moving trajectories. That is only because aligned conditioning replaces the unaligned previous frame (same noise, full schedule). Under this oracle definition, aligned conditioning alone uses up most of the 0.126 budget.
+- Spearman correlation with oracle N:
+  - slow_forward, delta 0.126: fraction valid -0.28 (p 6e-4); disoccluded, motion near 0.
+  - fast_turn, delta 0.126: fraction valid -0.25 (p 2e-3), disoccluded +0.26 (p 2e-3).
+  - fast_turn, delta 0.063: fraction valid +0.42 (p 7e-8), mean motion -0.29 (p 4e-4).
+  - Static: all features are constant, so no correlation is defined.
+  - With labels concentrated at 8 and 10, these correlations say little. None reaches the 0.5 that Gate 4 asks for.
+
+### Claude Code's reading (for the team; the gate is a human decision)
+
+1. On this scene the H0 threat holds for the moving trajectories: plain few step from noise (k = 4) is as close to the baseline as two runs of the baseline itself.
+2. Warp start with aligned conditioning, as implemented here, moves the output away from the baseline and drifts in closed loop. Unaligned conditioning at N = 4 is much closer (0.065 to 0.095 on the moving trajectories) but still worse than B1 k = 4.
+3. The fidelity metric compares two closed loop trajectories. Any method that drifts in its own direction is penalised even if each frame looks fine. The oracle preview isolates single frames, and there warp start at N = 2 is fine on static, yet it still needs N >= 8 when the camera moves.
+4. Things not tried that could change the picture:
+   - the drift guard
+   - region anchoring
+   - unaligned B2 at other N
+   - warping the irradiance channel
+   - a different fill for invalid pixels
+   - tuned validity thresholds
+   - the outdoor scene, where depth matters
+
+   Also: one scene, one seed, provisional code.
+
 ### Part 2: input sensitivity (does the model use our inputs?)
 
 Run `runs/2026-11-12_030425_p0_input_sensitivity` (config `configs/p0_input_sensitivity.yaml`).
