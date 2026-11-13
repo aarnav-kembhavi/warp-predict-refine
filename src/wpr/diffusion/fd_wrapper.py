@@ -164,6 +164,7 @@ class FrameDiffuser:
         anchor_noise: torch.Tensor | None = None,
         anchor_strength: float = 0.0,
         anchor_valid: torch.Tensor | None = None,
+        anchor_start_index: int | None = None,
     ) -> torch.Tensor:
         """Run steps start_index .. num_steps-1 of a `num_steps` schedule from `sample`, which must
         already be the noisy latent at timesteps[start_index].
@@ -185,6 +186,8 @@ class FrameDiffuser:
             raise ValueError("anchor_latent and anchor_noise are required for anchoring")
         if anchor_valid is not None and anchor_valid.shape != sample.shape[-2:]:
             raise ValueError("anchor_valid must match latent spatial dimensions")
+        if anchor_start_index is not None and not 0 <= anchor_start_index <= num_steps:
+            raise ValueError("anchor_start_index must be in [0, num_steps]")
 
         timesteps = sched.timesteps
         for i in range(start_index, num_steps):
@@ -213,7 +216,9 @@ class FrameDiffuser:
                 )[0]
             with timer.stage("scheduler"):
                 latents = sched.step(noise_pred, t, latents, return_dict=False)[0]
-            if anchor_strength and i + 1 < num_steps:
+            if anchor_strength and i + 1 < num_steps and (
+                anchor_start_index is None or i + 1 >= anchor_start_index
+            ):
                 target = sched.add_noise(
                     anchor_latent.to(latents.dtype),
                     anchor_noise.to(latents.dtype),
@@ -243,6 +248,8 @@ class FrameDiffuser:
         num_steps: int,
         seed: int,
         timer: StageTimer = _NULL_TIMER,
+        conditioning_image: torch.Tensor | None = None,
+        controllora_scale: float = 1.0,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Baseline frame: from noise, conditioned on the (unaligned) previous image.
 
@@ -250,9 +257,11 @@ class FrameDiffuser:
         """
         noise_gen, vae_gen = self.generators(seed)
         with timer.stage("vae_encode"):
-            cond_latent = self.encode_image(prev_image01, generator=vae_gen)
+            cond_source = prev_image01 if conditioning_image is None else conditioning_image
+            cond_latent = self.encode_image(cond_source, generator=vae_gen)
         with timer.stage("noise_init"):
             noise = self.initial_noise(noise_gen, gbuffer.shape[-2], gbuffer.shape[-1])
+        self.unet.set_extra_condition_scale(controllora_scale)
         latents = self.denoise(gbuffer, cond_latent, num_steps, noise, timer)
         with timer.stage("vae_decode"):
             image = self.decode_latent(latents)

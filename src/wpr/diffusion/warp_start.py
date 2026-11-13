@@ -65,6 +65,10 @@ def render_warp_start(
     valid: torch.Tensor | None = None,
     anchor_strength: float = 0.0,
     anchor_valid: bool = True,
+    start_blend: float = 1.0,
+    anchor_start_index: int | None = None,
+    controllora_scale: float = 1.0,
+    conditioning_image: torch.Tensor | None = None,
     timer: StageTimer = _NULL_TIMER,
 ):
     """One frame of warp start. Returns (image (1, 3, H, W) float32 in [0, 1], final latent).
@@ -74,6 +78,8 @@ def render_warp_start(
     """
     if not 1 <= n_steps <= TOTAL_STEPS:
         raise ValueError("n_steps must be in 1..10")
+    if not 0.0 <= start_blend <= 1.0:
+        raise ValueError("start_blend must be in [0, 1]")
     noise_gen, vae_gen = fd.generators(seed)
     h, w = gbuffer.shape[-2:]
 
@@ -82,7 +88,8 @@ def render_warp_start(
             cond_latent = fd.encode_image(warped_filled, generator=vae_gen)
             z0 = cond_latent
         elif mode == "pixel_unaligned":
-            cond_latent = fd.encode_image(prev_image, generator=vae_gen)
+            cond_source = prev_image if conditioning_image is None else conditioning_image
+            cond_latent = fd.encode_image(cond_source, generator=vae_gen)
             z0 = fd.encode_image(warped_filled, generator=vae_gen) if n_steps < TOTAL_STEPS else None
         elif mode == "latent_aligned":
             lg, lv = latent_grid(grid, valid)
@@ -100,11 +107,19 @@ def render_warp_start(
         else:
             t_start = timesteps[start : start + 1]
             sample = fd.scheduler.add_noise(z0.to(noise.dtype), noise, t_start)
+            if start_blend < 1.0:
+                fresh = noise * fd.scheduler.init_noise_sigma
+                blend = torch.full_like(sample, start_blend)
+                if valid is not None and grid is not None:
+                    _, lv = latent_grid(grid, valid)
+                    blend = blend * lv[None, None].to(blend.dtype)
+                sample = blend * sample + (1.0 - blend) * fresh
     latent_valid = None
     if anchor_strength and anchor_valid:
         if grid is None or valid is None:
             raise ValueError("grid and valid are required for validity-masked anchoring")
         _, latent_valid = latent_grid(grid, valid)
+    fd.unet.set_extra_condition_scale(controllora_scale)
     latents = fd.denoise_from(
         gbuffer,
         cond_latent,
@@ -116,6 +131,7 @@ def render_warp_start(
         anchor_noise=noise if anchor_strength else None,
         anchor_strength=anchor_strength,
         anchor_valid=latent_valid,
+        anchor_start_index=anchor_start_index,
     )
     with timer.stage("vae_decode"):
         image = fd.decode_latent(latents)

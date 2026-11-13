@@ -1,0 +1,32 @@
+# Training-free inference ablations. Each method is logged independently.
+name: p0c_warp_inference_queue
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [slow_forward]
+frames: 150
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+methods:
+  - {name: B0, kind: noise, steps: 10}
+  - {name: B1_k4, kind: noise, steps: 4}
+  # A: fresh noise start, warped previous image as ControlLoRA condition.
+  - {name: A_noise_warp_condition, kind: noise, steps: 4, condition: warped}
+  # C: blend the warped start with fresh noise, using valid latent blocks only.
+  - {name: C_blend25, kind: warp, steps: 4, mode: pixel_unaligned, start_blend: 0.25}
+  - {name: C_blend50, kind: warp, steps: 4, mode: pixel_unaligned, start_blend: 0.50}
+  - {name: C_blend75, kind: warp, steps: 4, mode: pixel_unaligned, start_blend: 0.75}
+  # D: use the warped latent only after the final denoising stages begin.
+  - {name: D_late_anchor, kind: warp, steps: 4, mode: pixel_unaligned, anchor_strength: 0.50, anchor_start_index: 8}
+  # E: ControlLoRA scale sweep with the original B2 start/condition arrangement.
+  - {name: E_lora25, kind: warp, steps: 4, mode: pixel_unaligned, controllora_scale: 0.25}
+  - {name: E_lora50, kind: warp, steps: 4, mode: pixel_unaligned, controllora_scale: 0.50}
+  - {name: E_lora75, kind: warp, steps: 4, mode: pixel_unaligned, controllora_scale: 0.75}
+contact_frames: [0, 50, 100, 149]

@@ -52,6 +52,10 @@ def run_trajectory(cfg, cfg_path, traj, fd, conv, args):
         Method(
             m["name"], m["kind"], m["steps"], m.get("mode", ""),
             float(m.get("anchor_strength", 0.0)), bool(m.get("anchor_valid", True)),
+            float(m.get("start_blend", 1.0)),
+            m.get("anchor_start_index"),
+            float(m.get("controllora_scale", 1.0)),
+            m.get("condition", "previous"),
         )
         for m in cfg["methods"]
     ]

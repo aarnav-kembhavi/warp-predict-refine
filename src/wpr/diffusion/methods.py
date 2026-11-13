@@ -37,6 +37,10 @@ class Method:
     mode: str = ""  # warp modes: pixel_aligned | pixel_unaligned | latent_aligned
     anchor_strength: float = 0.0
     anchor_valid: bool = True
+    start_blend: float = 1.0
+    anchor_start_index: int | None = None
+    controllora_scale: float = 1.0
+    condition: str = "previous"
 
 
 def gbuffer_tensor(gb, w2c, conv, prev_image, prev_base_display):
@@ -73,16 +77,31 @@ def run_method(fd: FrameDiffuser, seq: PackSequence, conv, method: Method, seed:
         t0 = time.perf_counter()
         gbuf, base_disp = gbuffer_tensor(gb_cur, seq.poses[t], conv, prev_image, prev_base)
         if method.kind == "noise":
-            image, latent = fd.render_frame(gbuf, prev_image, method.steps, s)
+            condition_image = prev_image
+            if method.condition == "warped":
+                warp = reproject(prev_image[0], gb_prev, gb_cur, seq.poses[t - 1], seq.poses[t], seq.K)
+                condition_image = fill_invalid(warp.warped, warp.valid, base_disp)[None]
+            image, latent = fd.render_frame(
+                gbuf, prev_image, method.steps, s,
+                conditioning_image=condition_image,
+                controllora_scale=method.controllora_scale,
+            )
         else:
             # The reprojection is part of the warp methods' cost, so it is inside the timed region.
             warp = reproject(prev_image[0], gb_prev, gb_cur, seq.poses[t - 1], seq.poses[t], seq.K)
             filled = fill_invalid(warp.warped, warp.valid, base_disp)[None]
+            condition_image = prev_image
+            if method.condition == "warped":
+                condition_image = filled
             image, latent = render_warp_start(fd, gbuf, prev_image, method.steps, s, method.mode,
                                               warped_filled=filled, prev_latent=prev_latent,
                                               grid=warp.grid, valid=warp.valid,
                                               anchor_strength=method.anchor_strength,
-                                              anchor_valid=method.anchor_valid)
+                                              anchor_valid=method.anchor_valid,
+                                              start_blend=method.start_blend,
+                                              anchor_start_index=method.anchor_start_index,
+                                              controllora_scale=method.controllora_scale,
+                                              conditioning_image=condition_image)
         torch.cuda.synchronize()
         dt = time.perf_counter() - t0
         if method.kind == "noise":  # for the metrics only, outside the timed region
