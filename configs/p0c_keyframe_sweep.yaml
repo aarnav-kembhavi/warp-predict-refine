@@ -1,0 +1,23 @@
+# Closed-loop warp start with periodic full 10-step refreshes.
+name: p0c_keyframe_sweep
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [slow_forward]
+frames: 150
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+methods:
+  - {name: B0, kind: noise, steps: 10}
+  - {name: B1_k4, kind: noise, steps: 4}
+  - {name: B2_N4_K5, kind: warp, steps: 4, mode: pixel_unaligned, keyframe_interval: 5}
+  - {name: B2_N4_K10, kind: warp, steps: 4, mode: pixel_unaligned, keyframe_interval: 10}
+  - {name: B2_N4_K20, kind: warp, steps: 4, mode: pixel_unaligned, keyframe_interval: 20}
+contact_frames: [0, 50, 100, 149]

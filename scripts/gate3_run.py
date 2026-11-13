@@ -57,6 +57,7 @@ def run_trajectory(cfg, cfg_path, traj, fd, conv, args):
             float(m.get("controllora_scale", 1.0)),
             m.get("condition", "previous"),
             bool(m.get("deterministic_start", False)),
+            m.get("keyframe_interval"),
         )
         for m in cfg["methods"]
     ]
