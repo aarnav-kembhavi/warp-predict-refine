@@ -63,6 +63,8 @@ def render_warp_start(
     prev_latent: torch.Tensor | None = None,
     grid: torch.Tensor | None = None,
     valid: torch.Tensor | None = None,
+    anchor_strength: float = 0.0,
+    anchor_valid: bool = True,
     timer: StageTimer = _NULL_TIMER,
 ):
     """One frame of warp start. Returns (image (1, 3, H, W) float32 in [0, 1], final latent).
@@ -98,7 +100,23 @@ def render_warp_start(
         else:
             t_start = timesteps[start : start + 1]
             sample = fd.scheduler.add_noise(z0.to(noise.dtype), noise, t_start)
-    latents = fd.denoise_from(gbuffer, cond_latent, TOTAL_STEPS, sample, start, timer)
+    latent_valid = None
+    if anchor_strength and anchor_valid:
+        if grid is None or valid is None:
+            raise ValueError("grid and valid are required for validity-masked anchoring")
+        _, latent_valid = latent_grid(grid, valid)
+    latents = fd.denoise_from(
+        gbuffer,
+        cond_latent,
+        TOTAL_STEPS,
+        sample,
+        start,
+        timer,
+        anchor_latent=z0 if anchor_strength else None,
+        anchor_noise=noise if anchor_strength else None,
+        anchor_strength=anchor_strength,
+        anchor_valid=latent_valid,
+    )
     with timer.stage("vae_decode"):
         image = fd.decode_latent(latents)
     return image, latents

@@ -35,6 +35,8 @@ class Method:
     kind: str  # "noise" or "warp"
     steps: int
     mode: str = ""  # warp modes: pixel_aligned | pixel_unaligned | latent_aligned
+    anchor_strength: float = 0.0
+    anchor_valid: bool = True
 
 
 def gbuffer_tensor(gb, w2c, conv, prev_image, prev_base_display):
@@ -78,7 +80,9 @@ def run_method(fd: FrameDiffuser, seq: PackSequence, conv, method: Method, seed:
             filled = fill_invalid(warp.warped, warp.valid, base_disp)[None]
             image, latent = render_warp_start(fd, gbuf, prev_image, method.steps, s, method.mode,
                                               warped_filled=filled, prev_latent=prev_latent,
-                                              grid=warp.grid, valid=warp.valid)
+                                              grid=warp.grid, valid=warp.valid,
+                                              anchor_strength=method.anchor_strength,
+                                              anchor_valid=method.anchor_valid)
         torch.cuda.synchronize()
         dt = time.perf_counter() - t0
         if method.kind == "noise":  # for the metrics only, outside the timed region

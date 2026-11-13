@@ -160,6 +160,10 @@ class FrameDiffuser:
         sample: torch.Tensor,
         start_index: int,
         timer: StageTimer = _NULL_TIMER,
+        anchor_latent: torch.Tensor | None = None,
+        anchor_noise: torch.Tensor | None = None,
+        anchor_strength: float = 0.0,
+        anchor_valid: torch.Tensor | None = None,
     ) -> torch.Tensor:
         """Run steps start_index .. num_steps-1 of a `num_steps` schedule from `sample`, which must
         already be the noisy latent at timesteps[start_index].
@@ -175,7 +179,16 @@ class FrameDiffuser:
         embeds = self.prompt_embeds
         extra = [cond_latent.to(self.unet.dtype)]
 
-        for t in sched.timesteps[start_index:]:
+        if not 0.0 <= anchor_strength <= 1.0:
+            raise ValueError("anchor_strength must be in [0, 1]")
+        if anchor_strength and (anchor_latent is None or anchor_noise is None):
+            raise ValueError("anchor_latent and anchor_noise are required for anchoring")
+        if anchor_valid is not None and anchor_valid.shape != sample.shape[-2:]:
+            raise ValueError("anchor_valid must match latent spatial dimensions")
+
+        timesteps = sched.timesteps
+        for i in range(start_index, num_steps):
+            t = timesteps[i]
             model_in = sched.scale_model_input(latents, t)
             with timer.stage("controlnet"):
                 down, mid = self.controlnet(
@@ -200,6 +213,16 @@ class FrameDiffuser:
                 )[0]
             with timer.stage("scheduler"):
                 latents = sched.step(noise_pred, t, latents, return_dict=False)[0]
+            if anchor_strength and i + 1 < num_steps:
+                target = sched.add_noise(
+                    anchor_latent.to(latents.dtype),
+                    anchor_noise.to(latents.dtype),
+                    timesteps[i + 1 : i + 2],
+                )
+                weight = anchor_strength
+                if anchor_valid is not None:
+                    weight = weight * anchor_valid[None, None].to(latents.dtype)
+                latents = (1.0 - weight) * latents + weight * target
         return latents
 
     def generators(self, seed: int):

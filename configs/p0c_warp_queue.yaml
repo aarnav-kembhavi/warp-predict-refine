@@ -1,0 +1,28 @@
+# Training-free warp experiments. Each method is logged independently.
+# anchor_strength applies the warped latent after every denoising step.
+name: p0c_warp_queue
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [slow_forward]
+frames: 150
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+methods:
+  - {name: B0, kind: noise, steps: 10}
+  - {name: B1_k4, kind: noise, steps: 4}
+  - {name: B1_k6, kind: noise, steps: 6}
+  - {name: B2_N4_unaligned, kind: warp, steps: 4, mode: pixel_unaligned}
+  - {name: B2_N4_anchor25, kind: warp, steps: 4, mode: pixel_unaligned, anchor_strength: 0.25}
+  - {name: B2_N4_anchor50, kind: warp, steps: 4, mode: pixel_unaligned, anchor_strength: 0.50}
+  - {name: B2_N4_anchor75, kind: warp, steps: 4, mode: pixel_unaligned, anchor_strength: 0.75}
+  - {name: B2_N6_anchor50, kind: warp, steps: 6, mode: pixel_unaligned, anchor_strength: 0.50}
+  - {name: B2_N4_latent, kind: warp, steps: 4, mode: latent_aligned}
+contact_frames: [0, 50, 100, 149]

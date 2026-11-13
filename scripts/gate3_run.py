@@ -48,7 +48,13 @@ def run_trajectory(cfg, cfg_path, traj, fd, conv, args):
     img0, lat0 = frame0(fd, seq, conv, seed)
     Image.fromarray(to_u8(img0)).save(run_dir / "frames" / "frame0_shared.png")
 
-    methods = [Method(m["name"], m["kind"], m["steps"], m.get("mode", "")) for m in cfg["methods"]]
+    methods = [
+        Method(
+            m["name"], m["kind"], m["steps"], m.get("mode", ""),
+            float(m.get("anchor_strength", 0.0)), bool(m.get("anchor_valid", True)),
+        )
+        for m in cfg["methods"]
+    ]
     if args.methods:
         keep = set(args.methods.split(","))
         methods = [m for m in methods if m.name in keep or m.name == "B0"]
