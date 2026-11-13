@@ -69,6 +69,7 @@ def render_warp_start(
     anchor_start_index: int | None = None,
     controllora_scale: float = 1.0,
     conditioning_image: torch.Tensor | None = None,
+    deterministic_start: bool = False,
     timer: StageTimer = _NULL_TIMER,
 ):
     """One frame of warp start. Returns (image (1, 3, H, W) float32 in [0, 1], final latent).
@@ -86,11 +87,19 @@ def render_warp_start(
     with timer.stage("vae_encode"):
         if mode == "pixel_aligned":
             cond_latent = fd.encode_image(warped_filled, generator=vae_gen)
-            z0 = cond_latent
+            z0 = fd.encode_image(warped_filled, generator=vae_gen, sample_posterior=not deterministic_start)
         elif mode == "pixel_unaligned":
             cond_source = prev_image if conditioning_image is None else conditioning_image
             cond_latent = fd.encode_image(cond_source, generator=vae_gen)
-            z0 = fd.encode_image(warped_filled, generator=vae_gen) if n_steps < TOTAL_STEPS else None
+            z0 = (
+                fd.encode_image(
+                    warped_filled,
+                    generator=vae_gen,
+                    sample_posterior=not deterministic_start,
+                )
+                if n_steps < TOTAL_STEPS
+                else None
+            )
         elif mode == "latent_aligned":
             lg, lv = latent_grid(grid, valid)
             zw = F.grid_sample(prev_latent.float(), lg[None], mode="bilinear", padding_mode="border", align_corners=False)

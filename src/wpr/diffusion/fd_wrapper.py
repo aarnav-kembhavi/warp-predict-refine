@@ -111,10 +111,17 @@ class FrameDiffuser:
     # ---------------------------------------------------------------- VAE
 
     @torch.no_grad()
-    def encode_image(self, image01: torch.Tensor, generator: torch.Generator | None = None) -> torch.Tensor:
-        """(1, 3, H, W) in [0, 1] -> scaled latent (1, 4, H/8, W/8). Samples the posterior, as stock does."""
+    def encode_image(
+        self,
+        image01: torch.Tensor,
+        generator: torch.Generator | None = None,
+        sample_posterior: bool = True,
+    ) -> torch.Tensor:
+        """Encode an image to a scaled latent, optionally using the posterior mean."""
         x = (image01.to(device=self.device, dtype=self.vae.dtype) * 2.0 - 1.0)
-        return self.vae.encode(x).latent_dist.sample(generator=generator) * self.vae_scaling
+        posterior = self.vae.encode(x).latent_dist
+        latent = posterior.sample(generator=generator) if sample_posterior else posterior.mode()
+        return latent * self.vae_scaling
 
     @torch.no_grad()
     def decode_latent(self, latents: torch.Tensor) -> torch.Tensor:

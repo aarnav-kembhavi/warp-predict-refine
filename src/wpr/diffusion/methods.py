@@ -41,6 +41,7 @@ class Method:
     anchor_start_index: int | None = None
     controllora_scale: float = 1.0
     condition: str = "previous"
+    deterministic_start: bool = False
 
 
 def gbuffer_tensor(gb, w2c, conv, prev_image, prev_base_display):
@@ -101,7 +102,8 @@ def run_method(fd: FrameDiffuser, seq: PackSequence, conv, method: Method, seed:
                                               start_blend=method.start_blend,
                                               anchor_start_index=method.anchor_start_index,
                                               controllora_scale=method.controllora_scale,
-                                              conditioning_image=condition_image)
+                                              conditioning_image=condition_image,
+                                              deterministic_start=method.deterministic_start)
         torch.cuda.synchronize()
         dt = time.perf_counter() - t0
         if method.kind == "noise":  # for the metrics only, outside the timed region
