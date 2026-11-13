@@ -87,7 +87,11 @@ def render_warp_start(
     with timer.stage("vae_encode"):
         if mode == "pixel_aligned":
             cond_latent = fd.encode_image(warped_filled, generator=vae_gen)
-            z0 = fd.encode_image(warped_filled, generator=vae_gen, sample_posterior=not deterministic_start)
+            z0 = (
+                cond_latent
+                if not deterministic_start
+                else fd.encode_image(warped_filled, generator=vae_gen, sample_posterior=False)
+            )
         elif mode == "pixel_unaligned":
             cond_source = prev_image if conditioning_image is None else conditioning_image
             cond_latent = fd.encode_image(cond_source, generator=vae_gen)
