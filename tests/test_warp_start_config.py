@@ -10,3 +10,10 @@ def test_warp_queue_contains_distinct_anchor_strengths():
         if "anchor_strength" in method
     }
     assert strengths == {0.25, 0.5, 0.75}
+
+
+def test_noisy_latent_warp_config_uses_latent_noisy_mode():
+    with open("configs/p0c_noisy_latent_warp.yaml") as f:
+        methods = yaml.safe_load(f)["methods"]
+    method = next(method for method in methods if method["name"] == "B2_N4_noisy_latent")
+    assert method["mode"] == "latent_noisy"

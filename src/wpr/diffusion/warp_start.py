@@ -9,6 +9,8 @@ Modes:
                    z0 = encode(warped) (two VAE encodes).
   latent_aligned   z0 = the previous frame's final latent, warped at 1/8 resolution with the pixel
                    grid averaged over 8x8 blocks; condition = the same latent (no VAE encode).
+  latent_noisy     noise the previous frame's final latent at the restart timestep, warp that noisy
+                   latent at 1/8 resolution, and use the unwarped previous image as condition.
 
 Choices (logged in docs/NIGHT_LOG.md):
 - Invalid pixels of the warped image are filled with the current base colour (display encoded) times a
@@ -109,6 +111,11 @@ def render_warp_start(
             zw = F.grid_sample(prev_latent.float(), lg[None], mode="bilinear", padding_mode="border", align_corners=False)
             z0 = torch.where(lv[None, None], zw, torch.zeros_like(zw)).to(prev_latent.dtype)
             cond_latent = z0
+        elif mode == "latent_noisy":
+            if prev_latent is None or grid is None or valid is None:
+                raise ValueError("prev_latent, grid, and valid are required for latent_noisy mode")
+            cond_latent = fd.encode_image(prev_image, generator=vae_gen)
+            z0 = prev_latent
         else:
             raise ValueError(f"unknown mode {mode!r}")
     with timer.stage("noise_init"):
@@ -117,6 +124,23 @@ def render_warp_start(
         start = TOTAL_STEPS - n_steps
         if n_steps == TOTAL_STEPS:
             sample = noise * fd.scheduler.init_noise_sigma
+        elif mode == "latent_noisy":
+            lg, lv = latent_grid(grid, valid)
+            t_start = timesteps[start : start + 1]
+            noisy_prev = fd.scheduler.add_noise(z0.to(noise.dtype), noise, t_start)
+            warped_noisy = F.grid_sample(
+                noisy_prev.float(),
+                lg[None],
+                mode="bilinear",
+                padding_mode="border",
+                align_corners=False,
+            )
+            fresh = fd.scheduler.add_noise(
+                torch.zeros_like(z0, dtype=noise.dtype),
+                noise,
+                t_start,
+            )
+            sample = torch.where(lv[None, None], warped_noisy, fresh).to(noise.dtype)
         else:
             t_start = timesteps[start : start + 1]
             sample = fd.scheduler.add_noise(z0.to(noise.dtype), noise, t_start)

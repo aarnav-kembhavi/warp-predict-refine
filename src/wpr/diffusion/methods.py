@@ -34,7 +34,7 @@ class Method:
     name: str
     kind: str  # "noise" or "warp"
     steps: int
-    mode: str = ""  # warp modes: pixel_aligned | pixel_unaligned | latent_aligned
+    mode: str = ""  # warp modes: pixel_aligned | pixel_unaligned | latent_aligned | latent_noisy
     anchor_strength: float = 0.0
     anchor_valid: bool = True
     start_blend: float = 1.0

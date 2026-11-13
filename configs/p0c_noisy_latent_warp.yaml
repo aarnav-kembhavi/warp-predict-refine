@@ -1,0 +1,24 @@
+# Warp a previous-frame latent after scheduler noise is added, rather than
+# encoding a clean warped RGB image.
+name: p0c_noisy_latent_warp
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [slow_forward]
+frames: 150
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+methods:
+  - {name: B0, kind: noise, steps: 10}
+  - {name: B1_k4, kind: noise, steps: 4}
+  - {name: B2_N4_noisy_latent, kind: warp, steps: 4, mode: latent_noisy}
+  - {name: B2_N6_noisy_latent, kind: warp, steps: 6, mode: latent_noisy}
+  - {name: B2_N8_noisy_latent, kind: warp, steps: 8, mode: latent_noisy}
+contact_frames: [0, 50, 100, 149]
