@@ -15,6 +15,7 @@ convention:
   depth_far: 400.0
 deltas: {primary: 0.126, strict: 0.063}
 methods:
+  - {name: B0, kind: noise, steps: 10}
   - {name: B1_k4, kind: noise, steps: 4}
   - {name: B2_N4_sampled, kind: warp, steps: 4, mode: pixel_unaligned}
   - {name: B2_N4_mean, kind: warp, steps: 4, mode: pixel_unaligned, deterministic_start: true}
