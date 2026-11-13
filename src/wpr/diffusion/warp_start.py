@@ -173,3 +173,33 @@ def render_warp_start(
     with timer.stage("vae_decode"):
         image = fd.decode_latent(latents)
     return image, latents
+
+
+@torch.no_grad()
+def render_oracle_start(
+    fd: FrameDiffuser,
+    gbuffer: torch.Tensor,
+    prev_image: torch.Tensor,
+    target_image: torch.Tensor,
+    n_steps: int,
+    seed: int,
+    timer: StageTimer = _NULL_TIMER,
+):
+    """Start from the B0 current-frame image, without reprojection error."""
+    if not 1 <= n_steps < TOTAL_STEPS:
+        raise ValueError("oracle start requires n_steps in 1..9")
+    noise_gen, vae_gen = fd.generators(seed)
+    with timer.stage("vae_encode"):
+        cond_latent = fd.encode_image(prev_image, generator=vae_gen)
+        start_latent = fd.encode_image(target_image, generator=vae_gen)
+    with timer.stage("noise_init"):
+        noise = fd.initial_noise(noise_gen, *gbuffer.shape[-2:])
+        timesteps = fd.schedule(TOTAL_STEPS)
+        start = TOTAL_STEPS - n_steps
+        sample = fd.scheduler.add_noise(
+            start_latent.to(noise.dtype), noise, timesteps[start : start + 1]
+        )
+    latents = fd.denoise_from(gbuffer, cond_latent, TOTAL_STEPS, sample, start, timer)
+    with timer.stage("vae_decode"):
+        image = fd.decode_latent(latents)
+    return image, latents
