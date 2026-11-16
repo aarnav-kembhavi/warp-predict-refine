@@ -5,7 +5,10 @@
 Each variant (config `variants`) is a dict:
   name, steps, plan (one letter per step: F full, S same-frame cache, X previous-frame warped cache),
   noise (iid | warp | world | fixed), alpha (weight of the transported noise, rest is fresh; default 1),
-  vae (taesd = tiny autoencoder for the previous frame encode and the decode),
+  vae (taesd = tiny autoencoder for the previous frame encode and the decode; gdec = TAESD encode and the
+  trained G-buffer guided decoder, path in config `gdec`), cond (latent = reuse the previous final latent as the
+  ControlLoRA condition instead of encoding the previous image),
+  warp_start (N: start from the warped previous output and run the last N of 10 steps, unaligned),
   refresh (every R-th frame runs an all-F plan; 0 = never), min_valid (frames whose valid fraction is
   below this run all-F: the geometry driven refresh rule).
 The reference is the variant named B0 (10 steps, all F, iid), run first. Per frame: LPIPS / PSNR / SSIM
@@ -29,7 +32,7 @@ from wpr.diffusion import noise_transport as nt
 from wpr.diffusion.cached_unet import denoise_plan
 from wpr.diffusion.methods import frame0, gbuffer_tensor
 from wpr.diffusion.sequence import frame_seed, quantize8
-from wpr.diffusion.warp_start import latent_grid
+from wpr.diffusion.warp_start import TOTAL_STEPS, fill_invalid, latent_grid
 from wpr.eval import metrics
 from wpr.eval.flicker import flicker_l1
 from wpr.raster import gbuffer_io as gio
@@ -50,6 +53,17 @@ def taesd(fd):
         from diffusers import AutoencoderTiny
         _TAESD.append(AutoencoderTiny.from_pretrained("madebyollin/taesd").to(fd.device, fd.vae.dtype).eval())
     return _TAESD[0]
+
+
+_GDEC = {}
+
+
+def guided(fd, path):
+    """The trained G-buffer guided decoder (wpr/diffusion/gdec.py)."""
+    if path not in _GDEC:
+        from wpr.diffusion import gdec
+        _GDEC[path] = gdec.load(path, fd.device, fd.vae.dtype)
+    return _GDEC[path]
 
 
 def check(fd, seq, conv, seed):
@@ -81,12 +95,13 @@ def run(cfg, cfg_path, traj, fd, conv, n_frames):
         name, steps, plan = v["name"], v["steps"], v.get("plan") or "F" * v["steps"]
         policy, alpha = v.get("noise", "iid"), float(v.get("alpha", 1.0))
         refresh, min_valid = int(v.get("refresh", 0)), float(v.get("min_valid", 0.0))
-        need_warp = policy in ("warp",) or "X" in plan
+        ws = int(v.get("warp_start", 0))  # N: start from the warped previous output, last N of 10 steps (unaligned)
+        need_warp = policy in ("warp",) or "X" in plan or ws > 0
         prev_image = quantize8(img0)
         gb_prev = seq.gb[0].to(dev)
         prev_base = gio.to_fd_channels(to_raw_frame(gb_prev, seq.poses[0]), conv)["basecolor"]
         ids = nt.fresh_ids(H, W, 0, dev)
-        prev_caches, rows = None, []
+        prev_caches, rows, prev_latent = None, [], None
         for t in range(1, T):
             gb_cur = seq.gb[t].to(dev)
             torch.cuda.synchronize()
@@ -106,12 +121,14 @@ def run(cfg, cfg_path, traj, fd, conv, n_frames):
                 fresh = nt.latent_noise(nt.fresh_ids(H, W, t, dev), seed=seed + 17)
                 noise = alpha * noise + (1 - alpha * alpha) ** 0.5 * fresh
             _, vae_gen = fd.generators(frame_seed(seed, t))
-            tiny = v.get("vae") == "taesd"
-            if tiny:
+            vae = v.get("vae", "sd")
+            if v.get("cond") == "latent" and prev_latent is not None:
+                cond = prev_latent  # no VAE encode: the previous frame's final latent is the condition
+            elif vae in ("taesd", "gdec"):
                 cond = taesd(fd).encode(prev_image.to(fd.vae.dtype) * 2 - 1).latents
             else:
                 cond = fd.encode_image(prev_image, generator=vae_gen)
-            is_refresh = (prev_caches is None or (refresh and t % refresh == 0)
+            is_refresh = (prev_caches is None or not any(c is not None for c in prev_caches) or (refresh and t % refresh == 0)
                           or (warp is not None and float(warp.valid.float().mean()) < min_valid))
             p = plan.replace("X", "F") if is_refresh else plan
             warp_fn = None
@@ -119,9 +136,20 @@ def run(cfg, cfg_path, traj, fd, conv, n_frames):
                 lg, _ = latent_grid(warp.grid, warp.valid)
                 warp_fn = lambda c: F.grid_sample(c.float(), lg[None], mode="bilinear", padding_mode="border",  # noqa: E731
                                                   align_corners=False).to(c.dtype)
-            lat, caches = denoise_plan(fd, gbuf, cond, steps, noise, p, prev_caches, warp_fn)
-            if tiny:
+            if ws:
+                filled = fill_invalid(warp.warped, warp.valid, base_disp)[None]
+                z0 = fd.encode_image(filled, generator=vae_gen)
+                ts = fd.schedule(TOTAL_STEPS)
+                nz = noise.to(z0.dtype)
+                sample = fd.scheduler.add_noise(z0, nz, ts[TOTAL_STEPS - ws:TOTAL_STEPS - ws + 1])
+                lat, caches = fd.denoise_from(gbuf, cond, TOTAL_STEPS, sample, TOTAL_STEPS - ws), None
+            else:
+                lat, caches = denoise_plan(fd, gbuf, cond, steps, noise, p, prev_caches, warp_fn)
+            if vae == "taesd":
                 image = (taesd(fd).decode(lat.to(fd.vae.dtype)).sample.float() / 2 + 0.5).clamp(0, 1)
+            elif vae == "gdec":
+                gd = guided(fd, C.REPO / cfg["gdec"])
+                image = gd(lat.to(fd.vae.dtype), gbuf[:, :9].to(fd.vae.dtype)).float().clamp(0, 1)
             else:
                 image = fd.decode_latent(lat)
             torch.cuda.synchronize()
@@ -133,6 +161,10 @@ def run(cfg, cfg_path, traj, fd, conv, n_frames):
             row = {"frame": t, "variant": name, "steps": steps, "plan": p, "refresh": int(is_refresh), "seconds": dt,
                    "frac_valid": float(warp.valid.float().mean()), "motion_mean": float(warp.motion.mean()),
                    "flicker_l1": flicker_l1(image, warp.warped, warp.valid)}
+            # Perceptual temporal error, and the resampling floor of the flicker metric (base colour only).
+            row["tlpips"] = metrics.lpips_distance(image, fill_invalid(warp.warped, warp.valid, image[0])[None])
+            wb = reproject(prev_base, gb_prev, gb_cur, seq.poses[t - 1], seq.poses[t], seq.K)
+            row["flicker_floor"] = flicker_l1(base_disp, wb.warped, wb.valid)
             if name == "B0":
                 ref[t] = image.half().cpu()
             else:
@@ -141,10 +173,10 @@ def run(cfg, cfg_path, traj, fd, conv, n_frames):
             rows.append(row)
             if t in cfg["contact_frames"]:
                 Image.fromarray(to_u8(image)).save(run_dir / "frames" / f"{name}_{t:04d}.jpg", quality=92)
-            prev_image, prev_base, gb_prev = quantize8(image), base_disp, gb_cur
+            prev_image, prev_base, gb_prev, prev_latent = quantize8(image), base_disp, gb_cur, lat
         runlog.write_frames_csv(run_dir, rows, name=f"{name}.csv")
         mean = lambda k: float(np.nanmean([r[k] for r in rows if k in r] or [np.nan]))  # noqa: E731
-        s = {k: mean(k) for k in ("lpips", "psnr", "ssim", "flicker_l1", "refresh")}
+        s = {k: mean(k) for k in ("lpips", "psnr", "ssim", "flicker_l1", "tlpips", "flicker_floor", "refresh")}
         s["ms_p50"] = float(np.percentile([r["seconds"] for r in rows[2:]], 50) * 1e3)
         s["ms_mean"] = float(np.mean([r["seconds"] for r in rows[2:]]) * 1e3)
         if name != "B0":

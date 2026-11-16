@@ -96,7 +96,7 @@ def denoise_plan(fd, gbuffer, cond_latent, num_steps: int, noise, plan: str, pre
     """`num_steps` schedule from noise. plan[i] in:
       F  full step (ControlNet + UNet), refreshes the cache
       S  shallow step with the cache of the last F of this frame
-      X  shallow step with the previous frame's cache of the same step, warped by warp_fn
+      X  shallow step with the cache of the nearest full step of the previous frame, warped by warp_fn
     Returns (latents, caches per step). A step with no cache available falls back to F."""
     sched = fd.scheduler
     sched.set_timesteps(num_steps, device=fd.device)
@@ -111,8 +111,13 @@ def denoise_plan(fd, gbuffer, cond_latent, num_steps: int, noise, plan: str, pre
         cache = None
         if mode == "S" and last is not None:
             cache = last
-        elif mode == "X" and prev_caches is not None and prev_caches[i] is not None:
-            cache = warp_fn(prev_caches[i])
+        elif mode == "X" and prev_caches is not None:
+            # Nearest step of the previous frame that ran a full pass (ties: the later step), so a
+            # cross-frame cache is always exactly one frame old.
+            cand = [j for j, c in enumerate(prev_caches) if c is not None]
+            if cand:
+                j = min(cand, key=lambda j: (abs(j - i), -j))
+                cache = warp_fn(prev_caches[j])
         if cache is None:
             cn_down, cn_mid = controlnet_forward(fd.controlnet, x, t, ehs, cond)
             eps, last = unet_forward(fd.unet, x, t, ehs, extra, cn_down, cn_mid)
@@ -120,6 +125,6 @@ def denoise_plan(fd, gbuffer, cond_latent, num_steps: int, noise, plan: str, pre
         else:
             cn_down, _ = controlnet_forward(fd.controlnet, x, t, ehs, cond, shallow=True)
             eps, _ = unet_forward(fd.unet, x, t, ehs, extra, cn_down, cache=cache)
-            caches.append(cache)
+            caches.append(None)
         lat = sched.step(eps.to(lat.dtype), t, lat, return_dict=False)[0]
     return lat, caches

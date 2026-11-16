@@ -35,6 +35,7 @@ tarfile.open(fileobj=io.BytesIO(base64.b64decode(CODE)), mode="r:gz").extractall
 def sh(c, **k):
     print("$", c, flush=True); return subprocess.run(c, shell=True, **k)
 sh("nvidia-smi --query-gpu=name,memory.total --format=csv,noheader")
+sh("pip uninstall -q -y torchao 2>&1 | tail -1")
 sh("pip install -q diffusers==0.39.0 peft==0.21.2 lpips==0.1.4 transformers==4.57.6 2>&1 | tail -2")
 sh(f"git clone -q https://github.com/ObeissWenger/FrameDiffuser {R}/third_party/FrameDiffuser || true")
 if not os.path.exists(f"{R}/third_party/FrameDiffuser/.git"):
