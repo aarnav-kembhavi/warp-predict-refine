@@ -96,7 +96,7 @@ def run(cfg, cfg_path, traj, fd, conv, n_frames):
         policy, alpha = v.get("noise", "iid"), float(v.get("alpha", 1.0))
         refresh, min_valid = int(v.get("refresh", 0)), float(v.get("min_valid", 0.0))
         ws = int(v.get("warp_start", 0))  # N: start from the warped previous output, last N of 10 steps (unaligned)
-        need_warp = policy in ("warp",) or "X" in plan or ws > 0
+        need_warp = policy in ("warp",) or "X" in plan or ws > 0 or bool(v.get("temporal", False))
         prev_image = quantize8(img0)
         gb_prev = seq.gb[0].to(dev)
         prev_base = gio.to_fd_channels(to_raw_frame(gb_prev, seq.poses[0]), conv)["basecolor"]
@@ -148,8 +148,13 @@ def run(cfg, cfg_path, traj, fd, conv, n_frames):
             if vae == "taesd":
                 image = (taesd(fd).decode(lat.to(fd.vae.dtype)).sample.float() / 2 + 0.5).clamp(0, 1)
             elif vae == "gdec":
-                gd = guided(fd, C.REPO / cfg["gdec"])
-                image = gd(lat.to(fd.vae.dtype), gbuf[:, :9].to(fd.vae.dtype)).float().clamp(0, 1)
+                gd = guided(fd, C.REPO / v.get("gdec", cfg.get("gdec")))
+                dt_ = fd.vae.dtype
+                if gd.temporal:
+                    vm = warp.valid[None, None].to(dt_)
+                    image = gd(lat.to(dt_), gbuf[:, :9].to(dt_), warp.warped[None].to(dt_) * vm, vm).float().clamp(0, 1)
+                else:
+                    image = gd(lat.to(dt_), gbuf[:, :9].to(dt_)).float().clamp(0, 1)
             else:
                 image = fd.decode_latent(lat)
             torch.cuda.synchronize()
