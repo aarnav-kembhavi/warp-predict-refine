@@ -263,7 +263,7 @@ Not done, in priority order:
 | Geometry transported noise as a flicker fix | Only under large motion; harmful otherwise | Kaggle `lab-noise` |
 | Cross frame warped feature cache | No gain over fewer steps | finding 4 |
 | G-buffer guided decoder at 512 | No gain over fine tuned TAESD | gdec control |
-| Fine tuned tiny decoder | Halves nothing yet; LPIPS 0.058 to about 0.044 vs the full VAE on held out views | gdec control |
+| Fine tuned tiny decoder (no G-buffer) | Modest: LPIPS 0.058 to about 0.044 vs the full VAE on held out views; closed loop not yet run | gdec control |
 | Temporal decoder, 1024 guided decode, `cond: latent` | Untested | |
 | Analysis paper (section 7) | Stronger: now includes the noise correlation instability with a motion dependence | findings 1, 2, `lab-noise` |
 
