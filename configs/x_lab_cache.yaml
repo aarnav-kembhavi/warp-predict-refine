@@ -1,0 +1,30 @@
+# EXPLORATORY lab config (see scripts/lab_run.py).
+name: x_lab_cache
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [fast_turn, slow_forward, static]
+frames: 50
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+contact_frames: [10, 25, 49]
+variants:
+  - {name: B0, steps: 10}
+  - {name: k4_FFFF, steps: 4}
+  - {name: k3_FFF, steps: 3}
+  - {name: k2_FF, steps: 2}
+  - {name: k4_FSFS, steps: 4, plan: FSFS}
+  - {name: k4_FSSS, steps: 4, plan: FSSS}
+  - {name: k4_FFSS, steps: 4, plan: FFSS}
+  - {name: k3_FSS, steps: 3, plan: FSS}
+  - {name: k3_FFS, steps: 3, plan: FFS}
+  - {name: k6_FSFSFS, steps: 6, plan: FSFSFS}
+  - {name: k6_FSSFSS, steps: 6, plan: FSSFSS}
+  - {name: k10_FSSSS2, steps: 10, plan: FSSSSFSSSS}
