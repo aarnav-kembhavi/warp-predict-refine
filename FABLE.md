@@ -195,3 +195,77 @@ measured:
 
 See below. Format: date time, run directory, table or key numbers, one line reading.
 
+### 2026-11-16 21:40. Kaggle `lab-noise` (account 3, Tesla T4), all three trajectories
+
+Run directories under `runs/kaggle/lab-noise/runs/` (`2026-11-16_151322_x_lab_noise_fast_turn`,
+`..._152721_..._slow_forward`, `..._154116_..._static`; Kaggle clock is UTC).
+
+| LPIPS vs B0 / flicker | fast_turn | slow_forward | static |
+|---|---|---|---|
+| B0 (i.i.d., 10 steps), flicker only | 0.0301 | 0.0231 | 0.0203 |
+| k4 i.i.d. | 0.029 / 0.0281 | 0.050 / 0.0210 | 0.111 / 0.0183 |
+| k10 warp noise | 0.081 / 0.0244 | 0.269 / 0.0374 | 0.468 / 0.0166 |
+| k10 world noise | 0.085 / 0.0247 | 0.187 / 0.0286 | 0.486 / 0.0163 |
+| k10 warp, alpha 0.7 | 0.076 / 0.0261 | 0.211 / 0.0315 | 0.408 / 0.0233 |
+| k10 fixed, alpha 0.5 | 0.169 / 0.0428 | 0.230 / 0.0341 | 0.358 / 0.0261 |
+| k10 fixed, alpha 0.8 | 0.712 / 0.1702 | 0.443 / 0.0493 | 0.436 / 0.0203 |
+| k4 warp noise | 0.085 / 0.0228 | 0.270 / 0.0314 | 0.487 / 0.0149 |
+
+Reading: **geometry transported noise only helps when the camera moves a lot.** On the fast turn it cuts
+flicker by about 19% at the cost of 0.08 LPIPS from B0. With small or no motion the transported noise is
+nearly the same noise every frame, which is the fixed noise failure of finding 1: the output diverges
+from B0 (0.19 to 0.49, and still growing: last 10 frames 0.22 to 0.65) and on slow_forward flicker gets
+worse, not better. Even half correlated fixed noise (alpha 0.5) is far from B0. So finding 2 must be
+narrowed, and **noise transport is not a usable add on for this model**. What survives is the analysis
+result: this autoregressive model is only stable when the noise is decorrelated from its own previous
+output, and the instability grows with noise correlation (alpha) and shrinks with camera motion. The
+decision tree branch "include noise transport" is closed. Not checked: whether the diverged frames
+still look acceptable (LPIPS vs B0 does not say); look at the contact frames before writing this up.
+
+### 2026-11-16 21:30. gdec, first training (local RTX 3070 Laptop)
+
+Data: `data/gdec/` (k = 4 from noise, seeds 0 and 1, 149 frames per trajectory). Train on slow_forward +
+static (596 frames), validate on fast_turn (30 frames, every 5th), 3000 iterations, 256x256 crops.
+Reference is the full SD VAE decode of the same latent. Values from the training log
+(`data/gdec/gdec.pt.json` for the first row pair).
+
+| Decoder | val LPIPS | val PSNR |
+|---|---|---|
+| stock TAESD | 0.0580 | 29.57 dB |
+| gdec (G-buffer guided), 3000 iterations | 0.0455 | 31.72 dB |
+| control: same network, G-buffer zeroed, 1000 iterations | 0.0431 | 32.10 dB |
+| control, 1500 iterations (last value before the job was stopped) | 0.0437 | 31.95 dB |
+
+Reading: **the G-buffer does not help at 512x512.** The control (a plainly fine tuned TAESD) is as good
+as the guided decoder, slightly better, and reaches it sooner. Per the decision tree this closes claim 1
+of section 5 as stated: at this resolution the 64x64 latent already carries what the decoder needs, and
+the gain over TAESD comes from fine tuning on in-domain frames. The control run did not finish (the
+harness stopped local background jobs when the machine ran low on memory at about 21:35), so no
+`gdec_nog.pt` exists; the numbers above are from its log.
+
+Not done, in priority order:
+1. Closed loop evaluation of `gdec.pt` (`configs/x_gdec.yaml` with `scripts/lab_run.py`): LPIPS vs B0,
+   flicker and milliseconds, including `cond: latent`. Still worth running: a fine tuned tiny decoder at
+   TAESD cost may be a useful engineering result even without the G-buffer.
+2. The higher resolution test (section 6, second branch): decode 1024x1024 from the 64x64 latent with a
+   1024 G-buffer. This is now the only version of the guided decoder idea with a reason to work.
+3. The temporal variant (`gdec_train.py --temporal`), with "full VAE + plain TAA" as the baseline. The
+   history input is information the latent really does not have, so this is not ruled out by the
+   result above.
+4. Kaggle `lab-cache` (account 1) and `lab-xframe` (account 2) were still queued at 21:39. Fetch with
+   `kaggle_launch.py fetch` once complete.
+
+### State of the bets after this session
+
+| Idea | Verdict | Evidence |
+|---|---|---|
+| Geometry transported noise makes warp start work | No | finding 2 |
+| Geometry transported noise as a flicker fix | Only under large motion; harmful otherwise | Kaggle `lab-noise` |
+| Cross frame warped feature cache | No gain over fewer steps | finding 4 |
+| G-buffer guided decoder at 512 | No gain over fine tuned TAESD | gdec control |
+| Fine tuned tiny decoder | Halves nothing yet; LPIPS 0.058 to about 0.044 vs the full VAE on held out views | gdec control |
+| Temporal decoder, 1024 guided decode, `cond: latent` | Untested | |
+| Analysis paper (section 7) | Stronger: now includes the noise correlation instability with a motion dependence | findings 1, 2, `lab-noise` |
+
+The most defensible paper today is the analysis in section 7. The one untested idea with a real
+argument behind it is the temporal decoder (item 3 above).
