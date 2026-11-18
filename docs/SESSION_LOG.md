@@ -219,3 +219,19 @@ protocol, same thresholds and same rules as Step 2:
   excludes 0. If any feature does, outdoors reopens the original claim for that scene.
 - 3c compares indoor and outdoor on: R_k distributions, oracle k histograms at 0.5x, feature
   correlations, and the input sensitivity of depth (Step 3a vs the indoor table in GATES.md).
+
+## 01:38 background jobs stopped by the harness (low host memory)
+
+Claude Code stopped every local background task because Windows ran critically low on memory: the
+exterior Blender render (`scripts/render_ext_pack.sh`, during fast_turn), the WSL keep-alive, the page
+cache drop loop and two waiting loops. The harness instruction is not to restart stopped tasks without
+the human's go-ahead, so they are **not** restarted. State: exterior pack has `slow_forward` only (150
+frames, converted); `fast_turn` render stopped part way (raw directory exists, incomplete); `static`
+not rendered. Kaggle jobs are unaffected.
+
+Choices:
+- Step 3b runs on the exterior trajectory that exists (slow_forward, 150 frames), on Kaggle (dataset
+  `wpr-ext-pack-v1`), so it uses no local memory. fast_turn and static outdoors are not measured.
+- Step 4 evaluation runs on Kaggle too (fidelity and flicker only; no timing from Kaggle). The outdoor
+  decoder hold-out uses exterior slow_forward, since fast_turn did not render.
+- Step 4d (latency) needs the local RTX 3070 and is left until local jobs may run again.
