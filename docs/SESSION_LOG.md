@@ -399,3 +399,17 @@ Against the rules written at 03:40:
   p50 in this run.
 - At k = 3 with a tiny decoder, the UNet is 548 of 731 instrumented ms (75%) and ControlNet 133 (18%): the
   autoencoder is no longer a lever; only the denoiser is.
+
+## Step 4d B0 re-check (04:50): `runs/2026-11-19_041756_m2_speed_b0check_fast_turn`
+
+| variant (in run order) | p50 | p99 | ControlNet | UNet |
+|---|---|---|---|---|
+| k3_vae_a | 950.4 | 1005.5 | 130.4 | 543.3 |
+| B0 (k10) | 2374.6 | 2435.0 | 440.4 | 1832.3 |
+| k3_vae_b | 953.0 | 1006.0 | 130.4 | 545.6 |
+
+The two k3_vae passes agree within 0.3% (rule: 5%), so this B0 replaces the slowed one. It matches Phase 0
+(2378 ms p50). Within this run k3 with the full VAE is **2.50x** faster than B0 (ceiling 2.55x). Within the
+first run the fine tuned TAESD path is 1.54x faster than k3_vae. Both are within-run ratios as required.
+Chaining them (about 3.6x B0 to the fastest path) crosses runs and is an estimate, not a claim. Note that
+k3_vae was 1011.8 ms in the first run and 950.4 / 953.0 ms here, so run 1 was about 6% slower overall.

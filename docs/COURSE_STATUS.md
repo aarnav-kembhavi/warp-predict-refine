@@ -32,7 +32,7 @@ Owners from TEAM_PLAN.md Section 2: **G** = Person 3 (geometry and kernels), **D
 | Kernel study: occupancy, memory vs compute bound, tile size, coalescing, fused vs separate validity passes | **Missing** (no kernels to study) | | G |
 | CUDA streams: raster / reproject on a second stream during denoising | **Missing** | | G with D |
 | Profiling of the diffusion pipeline, stage breakdown (where the time goes, fp16 vs fp32) | **Exists for 10 steps** | `docs/RESULTS.md` Phase 0, `scripts/profile_baseline.py`, `runs/2026-11-11_223117_p0_hillside_sponza_fp16_profile` | D |
-| Stage breakdown stacked bars for N = 10 and N = 3 | **In progress this session** (Step 4d, local RTX 3070) | `docs/SESSION_LOG.md` | D |
+| Stage breakdown stacked bars for N = 10 and N = 3 | **Exists** (B0 and 7 k = 3 paths; B0 re-checked) | `docs/m2/stage_breakdown_3070.png`, `runs/2026-11-19_032344_m2_speed_fast_turn`, `runs/2026-11-19_041756_m2_speed_b0check_fast_turn` | D |
 | Pipeline optimisations each measured alone (fp16, channels_last, SDPA, torch.compile, tiny VAE, latent reuse) | **Partial**: fp16 vs fp32 measured; tiny VAE and latent reuse measured this session (Step 4); channels_last, SDPA, torch.compile not measured | | D |
 | Latency model t(N) = t_fixed + N t_step checked against measurements | **Partial**: fitted in Phase 0 for 10 steps (t_fixed 347 ms, t_step 230 ms, fp16); not yet checked at other N | `docs/RESULTS.md` | D |
 | Amdahl analysis | **Missing** (needs the N = 3 breakdown) | | D |

@@ -99,7 +99,7 @@ pack, and the model is evaluated outside its training domain.
 | F7 | Noise correlation vs stability: flicker and LPIPS vs alpha, by trajectory | `runs/kaggle/lab-noise/runs/*` | no (data exists) |
 | T2 | Feature caching table (LPIPS and time within one GPU) | `runs/kaggle/lab-xframe/runs/*`, `runs/kaggle/lab-cache/runs/*`, `runs/2026-11-16_204206_...` | no (data exists) |
 | F8 | Fidelity vs flicker: full VAE + TAA curve, temporal decoder curve, TAESD, fine-tuned TAESD, flicker floor | `runs/kaggle/m2-dec-int/runs/2026-11-18_214940_...`, `runs/kaggle/m2-dec-ext/runs/2026-11-18_214824_...` | yes (`docs/m2/dec_indoor_fast_turn.png`, `docs/m2/dec_outdoor_slow_forward.png`) |
-| F9 | Stage breakdown bars, B0 vs fastest path (3070) | `scripts/m2_speed.py` | not measured |
+| F9 | Stage breakdown bars, B0 vs fastest path (3070) | `runs/2026-11-19_032344_m2_speed_fast_turn`, B0 from `runs/2026-11-19_041756_m2_speed_b0check_fast_turn` | partly: `docs/m2/stage_breakdown_3070.png` shows the slowed B0 of the first run; redraw with the re-checked B0 |
 | F10 | Video or frame strip: B0 vs TAA vs temporal decoder on fast_turn | `frames/` of the decoder runs (frames 30, 90, 140 per variant) | frames exist; strip not assembled |
 
 ## What a stronger version would need (not in scope tonight)
