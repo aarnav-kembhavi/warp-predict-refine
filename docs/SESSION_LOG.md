@@ -149,7 +149,7 @@ minutes from a background loop (`echo 1 > /proc/sys/vm/drop_caches` as root); af
 `autoMemoryReclaim=dropcache` under `[experimental]` in `.wslconfig` would make this permanent; not
 changed tonight.
 
-## Step 2 result (01:40): indoor oracle, judged against the criterion written at 00:55
+## Step 2 result (01:34): indoor oracle, judged against the criterion written at 00:55
 
 Runs (Kaggle T4, fidelity only; Kaggle clock is UTC):
 `runs/kaggle/m2-oracle-slow-forward/runs/2026-11-18_192858_m2_oracle_bistro_int_slow_forward`,
@@ -206,3 +206,16 @@ reject a frozen frame on a static camera.
 
 Calibration: TAESD's decode of B0's latent is 0.062 / 0.074 / 0.093 LPIPS from the full VAE decode
 (fast_turn / slow_forward / static), i.e. 0.9x to 1.7x the seed floor.
+
+## Step 3b kill criterion (written before the run, 01:36)
+
+Run: `configs/m2_oracle_bistro_ext.yaml` (Bistro exterior street view, DowntownWest, slow_forward,
+fast_turn, static, 150 frames each, sky injection from the previous output), local RTX 3070. Same
+protocol, same thresholds and same rules as Step 2:
+- FREEZE / BLUR validity rule (a threshold passed by either on > 10% of frames is invalid there).
+- Negative result if oracle k takes one value on >= 90% of frames at every valid threshold on every
+  trajectory.
+- A feature predicts oracle k (or R_k3) only if |rho| >= 0.5 and its 95% block bootstrap interval
+  excludes 0. If any feature does, outdoors reopens the original claim for that scene.
+- 3c compares indoor and outdoor on: R_k distributions, oracle k histograms at 0.5x, feature
+  correlations, and the input sensitivity of depth (Step 3a vs the indoor table in GATES.md).
