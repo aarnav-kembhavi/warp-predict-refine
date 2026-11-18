@@ -28,7 +28,10 @@ def plot_rk(out, dirs):
         r = rows(Path(d) / "frames.csv")
         ks = sorted(int(c[3:]) for c in r[0] if c.startswith("R_k"))
         data = [[x[f"R_k{k}"] for x in r] for k in ks]
-        ax.boxplot(data, tick_labels=[str(k) for k in ks], whis=(10, 90), showfliers=False)
+        try:
+            ax.boxplot(data, tick_labels=[str(k) for k in ks], whis=(10, 90), showfliers=False)
+        except TypeError:  # matplotlib < 3.9
+            ax.boxplot(data, labels=[str(k) for k in ks], whis=(10, 90), showfliers=False)
         for m, ls in ((0.5, ":"), (1.0, "--"), (2.0, "-.")):
             ax.axhline(m, color="0.4", ls=ls, lw=0.8)
         ax.set_yscale("log")

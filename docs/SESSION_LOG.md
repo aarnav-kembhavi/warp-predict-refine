@@ -287,3 +287,87 @@ Reading rules, fixed now:
 - A speedup is claimed only from p50 ratios within this one run.
 - The Phase 0 ceiling for 3 steps with the full VAE is 2.55x; k3_vae is checked against it.
 - A tiny decoder counts as a speed gain only if its p99 is below k3_vae's p50.
+
+## Step 3b result (03:55): outdoor oracle, judged against the criterion written at 01:36
+
+Run `runs/kaggle/m2-oracle-ext-sf2/runs/2026-11-18_214802_m2_oracle_bistro_ext_slow_forward` (Kaggle T4,
+DowntownWest, 149 frames, slow_forward only: fast_turn and static were not rendered, see 01:38). Analysis in
+its `analysis.json`; figure `docs/m2/rk_outdoor.png`.
+
+| | outdoor slow_forward |
+|---|---|
+| seed floor LPIPS, median (p10 to p90) | 0.0525 (0.024 to 0.111) |
+| R_k2 median (p10 to p90); frac < 1 | 1.59 (0.70 to 2.25); 21% |
+| R_k3 median (p10 to p90); frac < 1 | 0.57 (0.24 to 0.78); 98% |
+| R_k4 median | 0.28 |
+| FREEZE R median; passes 0.5x / 1x / 2x | 1.03; 9% / **42%** / **97%** |
+| BLUR R median; passes | 8.45; 0% / 0% / 3% |
+| oracle k at 0.5x (the only valid threshold) | {2: 10, 3: 48, 4: 89, 6: 2}, mode 60% |
+
+Validity: FREEZE invalidates 1x and 2x (rule: > 10%); 0.5x is valid (FREEZE 9%). Kill criterion as written: not
+met (oracle k not constant at 0.5x). Features: none reaches |rho| >= 0.5 with a CI excluding 0. Largest at 0.5x:
+depth edge density +0.14 [-0.01, +0.32]; against R_k3: depth edge density +0.24 [+0.10, +0.43], fraction valid
+-0.17 [-0.33, -0.03]. **Outdoor verdict: same as indoors.** Oracle k varies more (a 3-vs-4 split, mode 60%), but
+geometry does not explain it; the original claim is not reopened outdoors. Temporal: B0 flicker 0.0221, k3 0.0225,
+base colour floor 0.0171. TAESD vs full VAE on B0's latent: 0.100.
+
+## Step 3c: indoor vs outdoor
+
+| | indoor (3 trajectories) | outdoor (slow_forward) |
+|---|---|---|
+| R_k3 median; frac < 1 | 0.60 to 0.62; 94% to 100% | 0.57; 98% |
+| R_k2 frac < 1 | 3% or less on the moving trajectories | 21% |
+| oracle k at 0.5x, mode share | 78% to 91% (values 3, 4) | 60% (values 2, 3, 4) |
+| FREEZE passes 1x | 0% to 85% (85% on static) | 42% |
+| best feature (\|rho\|, any valid target) | 0.44 (fast_turn, fraction valid vs R_k3) | 0.24 (depth edge density vs R_k3) |
+| depth input sensitivity / seed difference | 0.03x (Bistro int, GATES.md) | 0.74x (Step 3a) |
+
+Reading: outdoors the per frame step need is more spread (some frames need only 2) and depth matters more to the
+model, but it still stays below the seed difference, and no geometry feature predicts the step need in either
+scene. The slow outdoor walk behaves like a near-static camera for FREEZE (42% at 1x).
+
+## Step 4 result (04:00): judged against the criterion written at 01:04
+
+Runs (Kaggle T4, fidelity and stability only):
+`runs/kaggle/m2-dec-int/runs/2026-11-18_214940_m2_decoders_bistro_int_kaggle_fast_turn` (indoor, held out) and
+`runs/kaggle/m2-dec-ext/runs/2026-11-18_214824_m2_decoders_bistro_ext_kaggle_slow_forward` (outdoor hold-out,
+decoders trained indoors only). k = 3, closed loop, 149 frames. Figures `docs/m2/dec_indoor_fast_turn.png`,
+`docs/m2/dec_outdoor_slow_forward.png`. LPIPS is against the full VAE decode of each variant's own latent.
+
+| variant | indoor LPIPS | indoor flicker | indoor tLPIPS | outdoor LPIPS | outdoor flicker | outdoor tLPIPS |
+|---|---|---|---|---|---|---|
+| full VAE | 0 | 0.0274 | 0.119 | 0 | 0.0190 | 0.057 |
+| VAE + TAA 0.4 | 0.0543 | 0.0114 | 0.088 | 0.0239 | 0.0073 | 0.038 |
+| VAE + TAA 0.2 | 0.0915 | 0.0062 | 0.093 | 0.0406 | 0.0038 | 0.040 |
+| VAE + TAA 0.1 | 0.1215 | 0.0034 | 0.097 | 0.0558 | 0.0021 | 0.043 |
+| VAE, cond latent | 0 | 0.0269 | 0.120 | 0 | 0.0153 | 0.034 |
+| stock TAESD | 0.0553 | 0.0289 | 0.128 | 0.0634 | 0.0282 | 0.072 |
+| fine tuned TAESD (no G-buffer) | 0.0415 | 0.0261 | 0.111 | 0.0603 | 0.0235 | 0.075 |
+| fine tuned TAESD, cond latent | 0.0440 | 0.0250 | 0.112 | 0.1016 | 0.0152 | 0.040 |
+| temporal lam 0.25 | 0.0398 | 0.0255 | 0.110 | 0.0551 | 0.0214 | 0.070 |
+| temporal lam 1 | 0.0428 | 0.0243 | 0.105 | 0.0521 | 0.0199 | 0.066 |
+| temporal lam 4 | 0.0873 | 0.0187 | 0.090 | 0.0702 | 0.0097 | 0.039 |
+
+Base colour flicker floor: 0.0129 indoor, 0.0171 outdoor.
+
+**Temporal decoder vs TAA: adds nothing (kill criterion met).** Every temporal point is dominated by the VAE + TAA
+curve (linear interpolation between adjacent points), on both scenes. Indoors, at the flicker of lam 0.25 / 1 / 4
+(0.0255 / 0.0243 / 0.0187) the TAA curve has LPIPS about 0.006 / 0.011 / 0.030 against 0.040 / 0.043 / 0.087.
+Outdoors, TAA 0.4 alone (0.0073, 0.024) is below every temporal point on both axes. Per the criterion, the fine
+tuned TAESD is kept as a speed result only, and the report says so.
+
+**cond: latent: does not hold as written.** Indoors it holds (full VAE flicker 0.0269 vs 0.0274; fine tuned TAESD
+LPIPS +6%, flicker -4%). Outdoors the fine tuned TAESD's LPIPS rises 68% (0.1016 vs 0.0603) and the full VAE's
+flicker differs by -19% (0.0153 vs 0.0190, lower but outside the 10% band). So the speed path keeps the encode.
+
+**Fine tuned TAESD vs stock TAESD:** closer to the full VAE indoors (0.0415 vs 0.0553) and slightly outdoors (0.0603
+vs 0.0634, a scene it was not trained on), with lower flicker in both.
+
+Caveats for the write-up (not used to change the verdict):
+- The flicker metric compares each output to the warped previous *displayed* frame, which is exactly what TAA blends
+  towards, so it favours TAA.
+- TAA 0.2 and 0.1 go below the base colour flicker floor, i.e. they suppress real texture change (ghosting or
+  over-smoothing). Only TAA 0.4 stays above the floor, and it alone dominates the temporal decoder.
+- The LPIPS against the same latent is 0 by construction for every full VAE variant, so `cond: latent` with the
+  full VAE is judged on flicker only. Whether reusing the latent changes the latent itself (against B0) is not
+  measured here.
