@@ -106,9 +106,10 @@ def main():
     ap.add_argument("--account", type=int, default=1)
     ap.add_argument("--name", required=True)
     ap.add_argument("--cmd", action="append", default=[])
+    ap.add_argument("--dataset", default="wpr-pack-v1", help="wpr-pack-v1 (60 frames) or wpr-pack-v2 (150 frames)")
     args = ap.parse_args()
     user, _ = creds(args.account)
-    slug = f"wpr-{args.name}"
+    slug = f"wpr-{args.name}".replace("_", "-").lower()
     if args.action == "push":
         d = REPO / "data" / "kaggle" / "kernels" / f"{args.account}_{slug}"
         d.mkdir(parents=True, exist_ok=True)
@@ -119,7 +120,7 @@ def main():
             "id": f"{user}/{slug}", "title": slug, "code_file": "run.py", "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
             "machine_shape": "NvidiaTeslaT4",
-            "dataset_sources": [f"{user}/wpr-pack-v1"], "competition_sources": [], "kernel_sources": [],
+            "dataset_sources": [f"{user}/{args.dataset}"], "competition_sources": [], "kernel_sources": [],
         }, indent=1))
         r = kaggle(args.account, "kernels", "push", "-p", str(d))
     elif args.action == "status":

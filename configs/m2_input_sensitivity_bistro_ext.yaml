@@ -1,0 +1,19 @@
+# measurement-v2 Step 3a: input sensitivity outdoors (Bistro exterior, DowntownWest), same protocol as
+# configs/p0_input_sensitivity_bistro_int.yaml. Judge against the seed_only row of THIS run.
+name: m2_input_sensitivity_bistro_ext
+sequence: data/gbuffers/raw/bistro_exterior_slow_forward_30
+scene: bistro_exterior
+trajectory: slow_forward
+resolution: 512
+env: DowntownWest
+prompt: "A mid-western downtown shopping street on a sunny day, colorful storefronts, urban architecture"
+precision: fp16
+steps: 10
+seed: 0
+seed_alt: 1
+frames: 30
+exposure: auto
+convention:
+  depth_far: 400.0
+floor_lpips: 0.063
+inputs: [normals, basecolor, roughness, metallic, irradiance, depth]
