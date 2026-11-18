@@ -57,7 +57,14 @@ def main():
     train = index(root, cfg["train_trajectories"], cfg["data_seeds"])
     val = index(root, cfg["val_trajectories"], cfg["data_seeds"][:1])[:: cfg.get("val_stride", 5)]
     print(f"train {len(train)} frames, val {len(val)} frames", flush=True)
-    cache = [load(it, "cpu") for it in train]
+    # Compact in-memory cache (latent float16, image uint8, G-buffer int8): about 3 MB per frame instead
+    # of 12.5 MB in float32; the float32 cache made the previous session run out of host memory.
+    cache = []
+    for it in train:
+        lat = torch.from_numpy(np.load(it[0]))
+        img = torch.from_numpy(np.asarray(Image.open(it[1]), dtype=np.uint8)).permute(2, 0, 1).contiguous()
+        g = torch.from_numpy(np.load(it[2]))
+        cache.append((lat, img, g))
     model = gdec.build(temporal=False, device=dev)
     opt = torch.optim.AdamW(model.parameters(), lr=2e-4, weight_decay=0.0)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=2e-4, total_steps=args.iters, pct_start=0.05)
@@ -86,6 +93,7 @@ def main():
         lats, imgs, gs = [], [], []
         for _ in range(args.batch):
             lat, img, g = random.choice(cache)
+            lat, img, g = lat.float(), img.float() / 255, g.float() / 127
             y, x = random.randrange(0, 64 - c8 + 1), random.randrange(0, 64 - c8 + 1)
             lats.append(lat[:, y:y + c8, x:x + c8])
             imgs.append(img[:, y * 8:(y + c8) * 8, x * 8:(x + c8) * 8])
@@ -103,6 +111,7 @@ def main():
             print(f"it {it + 1} loss {float(loss):.4f} val lpips {v['lpips']:.4f} psnr {v['psnr']:.2f} "
                   f"({time.time() - t0:.0f}s)", flush=True)
     out = C.REPO / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "temporal": False, "gscale": gscale, "val": v,
                 "val_taesd": base, "iters": args.iters}, out)
     Path(str(out) + ".json").write_text(json.dumps(
@@ -213,6 +222,7 @@ def main_temporal(args):
             v = validate(model, "model")
             print(f"it {it + 1} fid {float(fid):.4f} tmp {float(tmp):.4f} val {json.dumps(v)} ({time.time() - t0:.0f}s)", flush=True)
     out = C.REPO / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"state_dict": model.state_dict(), "temporal": True, "gscale": 1.0, "val": v, "val_ref": ref,
                 "iters": args.iters, "lam": args.lam}, out)
     Path(str(out) + ".json").write_text(json.dumps({"val": v, "val_ref": ref, "iters": args.iters, "lam": args.lam,

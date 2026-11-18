@@ -80,3 +80,62 @@ The output counts as **garbage** (skip 3b and 3c) if either:
   this run (the model would not be following the scene at all).
 Otherwise 3b proceeds. The table is judged against this run's own seed_only row, not the indoor 0.063
 (the `ratio_to_floor` column in summary.json still uses 0.063 from the config and is ignored).
+
+## Step 4 kill criterion (written before any Step 4 GPU job, 01:05)
+
+Closed loop at k = 3 on Bistro interior fast_turn (held out from decoder training), seed 0, 149 frames.
+Every method is scored by LPIPS of its displayed frame against the full SD VAE decode of the same
+latent (fidelity) and by flicker and tLPIPS on valid pixels (stability). Curves: full VAE + TAA over
+alpha in {0.1, 0.2, 0.4} (alpha = weight of the current frame), temporal decoder over lam in
+{0.25, 1, 4}.
+- The temporal decoder **adds nothing** if, for every temporal decoder point, some point of the
+  "full VAE + TAA" curve, or the linear interpolation between two adjacent TAA points, has flicker <=
+  and LPIPS (vs same latent) <= that point. Then the fine tuned TAESD is kept as a speed result only,
+  and the report says so.
+- The temporal decoder **adds something** only if at least one of its points lies strictly below the
+  TAA curve on both axes (lower flicker at equal or lower LPIPS), on fast_turn, and (if Step 3a passed)
+  the same holds on the outdoor hold-out.
+- `cond: latent` **holds** if its LPIPS vs same latent and its flicker are each within 10% of the same
+  decoder with the image condition. Otherwise the speed path keeps the encode.
+
+Choices:
+- Decoder training data is the existing `data/gdec/` (k = 4 latents, seeds 0 and 1), not regenerated
+  at k = 3: that saves about 25 minutes of local GPU. The mismatch can only hurt the learned decoders
+  (conservative against the method being tested).
+- Tiny decoder variants condition with the TAESD encoder (the speed path a real system would use); full
+  VAE variants with the SD encoder. The reference is always the full VAE decode of each variant's own
+  latent, so this choice does not bias fidelity.
+- TAA feeds back: the displayed (blended) frame is the next frame's history, the same rule as for
+  every decoder. One rule for all methods.
+- Training runs on Kaggle (dataset `wpr-gdec-v1` = `data/gdec/`); evaluation and all timing on the
+  local RTX 3070.
+- `gdec_train.py` now caches training frames compactly (uint8 image, int8 G-buffer, float16 latent):
+  about 3 MB per frame instead of 12.5 MB. The float32 cache (7.4 GB for 596 frames) is the likely
+  cause of the low memory kill in the previous session.
+
+## Step 3a result (01:12): passes, 3b proceeds
+
+Run `runs/2026-11-19_005728_m2_input_sensitivity_bistro_ext` (30 frames, DowntownWest, RTX 3070).
+LPIPS against the unmodified output, same history, same seed; ratio to this run's seed_only row:
+
+| Input replaced by a constant | LPIPS mean | LPIPS median | / seed only |
+|---|---|---|---|
+| seed only (other seed) | 0.0600 | 0.0466 | 1.00 |
+| normals | 0.0397 | 0.0302 | 0.66 |
+| base colour | 0.4231 | 0.4581 | 7.05 |
+| roughness | 0.0022 | 0.0009 | 0.04 |
+| metallic | 0.0031 | 0.0015 | 0.05 |
+| irradiance | 0.0038 | 0.0009 | 0.06 |
+| depth (per frame mean depth) | 0.0445 | 0.0186 | 0.74 |
+
+Against the criterion: base colour moves the output 7.05x the seed difference (> 2x), and the contact
+sheet `docs/m2/ext_contact_6.jpg` shows the street, facades, bollards and archway on all six frames.
+Not garbage. Outdoors, as indoors, only base colour exceeds the seed difference; depth (0.74x) and
+normals (0.66x) are below it. Note the difference to Gate 0 Part 3: there, a constant **white** depth
+(everything at the near plane) was clearly worse (0.468 vs 0.369 against the Cycles stand-in); here a
+constant **mean** depth is not. So the model reacts to a wrong global depth scale, not to the spatial
+depth structure.
+
+Next on the local GPU: render the 150 frame exterior pack (`scripts/render_ext_pack.sh`, all three
+trajectories from the Gate 0 street view). Kill / skip rule for the render: if Blender fails twice on a
+trajectory (for example host memory), that trajectory is skipped and 3b runs on what rendered.

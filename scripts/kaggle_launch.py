@@ -50,11 +50,18 @@ hits = glob.glob("/kaggle/input/**/bistro_interior", recursive=True)
 print("pack:", hits, flush=True)
 os.makedirs(f"{R}/data/seq", exist_ok=True)
 os.symlink(hits[0], f"{R}/data/seq/bistro_interior")
+for name in ["bistro_exterior", "gdec"]:
+    more = [h for h in glob.glob(f"/kaggle/input/**/{name}", recursive=True) if os.path.isdir(h)]
+    if more:
+        dst = f"{R}/data/seq/{name}" if name.startswith("bistro") else f"{R}/data/{name}"
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.symlink(more[0], dst)
+        print("linked", more[0], "->", dst, flush=True)
 env = dict(os.environ, WPR_MODELS=M, PYTHONPATH=f"{R}/src:{R}/third_party/FrameDiffuser", PYTHONUNBUFFERED="1")
 for c in CMDS:
     r = sh(c, cwd=R, env=env)
     print("exit", r.returncode, flush=True)
-for p in glob.glob(f"{R}/runs/**/*.pt", recursive=True):
+for p in glob.glob(f"{R}/runs/**/b0_outputs.pt", recursive=True):
     os.remove(p)
 if os.path.isdir(f"{R}/runs"):
     shutil.copytree(f"{R}/runs", "/kaggle/working/runs", dirs_exist_ok=True)
@@ -106,6 +113,7 @@ def main():
     ap.add_argument("--account", type=int, default=1)
     ap.add_argument("--name", required=True)
     ap.add_argument("--cmd", action="append", default=[])
+    ap.add_argument("--extra-dataset", action="append", default=[], help="e.g. wpr-gdec-v1, wpr-ext-pack-v1")
     ap.add_argument("--dataset", default="wpr-pack-v1", help="wpr-pack-v1 (60 frames) or wpr-pack-v2 (150 frames)")
     args = ap.parse_args()
     user, _ = creds(args.account)
@@ -120,7 +128,7 @@ def main():
             "id": f"{user}/{slug}", "title": slug, "code_file": "run.py", "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": True, "enable_internet": True,
             "machine_shape": "NvidiaTeslaT4",
-            "dataset_sources": [f"{user}/{args.dataset}"], "competition_sources": [], "kernel_sources": [],
+            "dataset_sources": [f"{user}/{d}" for d in [args.dataset] + args.extra_dataset], "competition_sources": [], "kernel_sources": [],
         }, indent=1))
         r = kaggle(args.account, "kernels", "push", "-p", str(d))
     elif args.action == "status":

@@ -72,4 +72,5 @@ def load(path, device="cuda", dtype=torch.float16) -> GuidedDecoder:
     ck = torch.load(path, map_location="cpu")
     m = build(temporal=ck["temporal"], device="cpu", dtype=torch.float32)
     m.load_state_dict(ck["state_dict"])
+    m.gscale = float(ck.get("gscale", 1.0))  # 0 = trained with the G-buffer zeroed (control): feed zeros
     return m.to(device, dtype).eval()
