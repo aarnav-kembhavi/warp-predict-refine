@@ -1,0 +1,23 @@
+# Re-check of B0 in Step 4d: k3_vae first, then B0, then k3_vae again, in one run (order / warm up effect).
+# measurement-v2 Step 4d: frame time and stage breakdown, LOCAL RTX 3070 only (scripts/m2_speed.py).
+# 149 loop frames, 20 warm up dropped, 129 timed. Speed does not depend on which decoder wins Step 4,
+# so every candidate path is timed.
+name: m2_speed_b0check
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [fast_turn]
+frames: 150
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+warmup: 20
+exposure: auto
+convention:
+  depth_far: 400.0
+sky_inject: none
+variants:
+  - {name: k3_vae_a, steps: 3, dec: sd}
+  - {name: B0_k10_vae, steps: 10, dec: sd}
+  - {name: k3_vae_b, steps: 3, dec: sd}

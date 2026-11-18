@@ -371,3 +371,31 @@ Caveats for the write-up (not used to change the verdict):
 - The LPIPS against the same latent is 0 by construction for every full VAE variant, so `cond: latent` with the
   full VAE is judged on flicker only. Whether reusing the latent changes the latent itself (against B0) is not
   measured here.
+
+## Step 4d result (04:30): `runs/2026-11-19_032344_m2_speed_fast_turn` (local RTX 3070 Laptop, AC, Legion Performance Mode)
+
+129 timed frames per variant (20 warm up dropped); p50 / p99 uninstrumented, stage medians instrumented (ms).
+
+| variant | p50 | p99 | encode | ControlNet | UNet | decode | other |
+|---|---|---|---|---|---|---|---|
+| B0 (k10, full VAE) | 3701.5 | 5078.6 | 113.8 | 504.2 | 3001.5 | 237.0 | 58.8 |
+| k3 full VAE | 1011.8 | 1789.0 | 111.2 | 131.1 | 555.3 | 234.9 | 8.2 |
+| k3 full VAE + TAA 0.2 | 990.2 | 1040.8 | 113.2 | 133.7 | 572.6 | 239.3 | 16.0 |
+| k3 full VAE, cond latent | 859.6 | 916.4 | 0.0 | 131.4 | 550.6 | 234.9 | 8.0 |
+| k3 stock TAESD | 655.9 | 722.6 | 18.0 | 132.7 | 548.5 | 20.5 | 7.8 |
+| k3 fine tuned TAESD | 655.1 | 710.7 | 18.0 | 132.6 | 548.2 | 24.6 | 7.8 |
+| k3 fine tuned TAESD, cond latent | 640.0 | 682.1 | 0.0 | 132.6 | 551.2 | 24.6 | 7.8 |
+| k3 temporal (lam 1), cond latent | 652.0 | 702.0 | 0.0 | 132.7 | 556.7 | 24.8 | 15.4 |
+
+Against the rules written at 03:40:
+- k3_vae vs B0 in this run is 3.66x, **above** the Phase 0 ceiling of 2.55x. B0's UNet costs 300 ms per step
+  here against 185 ms per step in every k = 3 variant of the same run, and k3_vae (1012 ms) matches the Phase 0
+  model t_fixed + 3 t_step = 347 + 690 = 1037 ms. So B0 in this run was slowed (it ran first; clocks or
+  thermals), and the 3.66x is **not** claimed. Choice: one re-check run, `configs/m2_speed_b0check.yaml`
+  (k3_vae, B0, k3_vae in that order, same protocol). Its B0 replaces this one if the two k3_vae passes agree
+  within 5%; otherwise B0 latency is reported as unstable.
+- Fastest path that passes Step 4: fine tuned TAESD with the image condition (cond latent failed D3), 655.1 ms
+  p50, 710.7 ms p99. Its p99 is below k3_vae's p50 (1011.8), so it counts as a speed gain: 1.54x over k3_vae at
+  p50 in this run.
+- At k = 3 with a tiny decoder, the UNet is 548 of about 710 instrumented ms (77%) and ControlNet 133 (19%): the
+  autoencoder is no longer a lever; only the denoiser is.
