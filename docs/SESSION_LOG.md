@@ -385,7 +385,7 @@ Caveats for the write-up (not used to change the verdict):
 | k3 stock TAESD | 655.9 | 722.6 | 18.0 | 132.7 | 548.5 | 20.5 | 7.8 |
 | k3 fine tuned TAESD | 655.1 | 710.7 | 18.0 | 132.6 | 548.2 | 24.6 | 7.8 |
 | k3 fine tuned TAESD, cond latent | 640.0 | 682.1 | 0.0 | 132.6 | 551.2 | 24.6 | 7.8 |
-| k3 temporal (lam 1), cond latent | 652.0 | 702.0 | 0.0 | 132.7 | 556.7 | 24.8 | 15.4 |
+| k3 temporal (lam 1), cond latent | 652.0 | 702.0 | 0.0 | 132.7 | 556.7 | 24.8 | 14.6 |
 
 Against the rules written at 03:40:
 - k3_vae vs B0 in this run is 3.66x, **above** the Phase 0 ceiling of 2.55x. B0's UNet costs 300 ms per step
@@ -397,5 +397,5 @@ Against the rules written at 03:40:
 - Fastest path that passes Step 4: fine tuned TAESD with the image condition (cond latent failed D3), 655.1 ms
   p50, 710.7 ms p99. Its p99 is below k3_vae's p50 (1011.8), so it counts as a speed gain: 1.54x over k3_vae at
   p50 in this run.
-- At k = 3 with a tiny decoder, the UNet is 548 of about 710 instrumented ms (77%) and ControlNet 133 (19%): the
+- At k = 3 with a tiny decoder, the UNet is 548 of 731 instrumented ms (75%) and ControlNet 133 (18%): the
   autoencoder is no longer a lever; only the denoiser is.
