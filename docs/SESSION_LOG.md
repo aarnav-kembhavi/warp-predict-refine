@@ -262,3 +262,28 @@ Step 4a/4b evaluation launched on Kaggle: checkpoints uploaded as the private da
 1, 2); kernels `m2-dec-int` (interior fast_turn, held out from decoder training) and `m2-dec-ext` (exterior
 slow_forward, outdoor hold-out), configs `configs/m2_decoders_bistro_{int,ext}_kaggle.yaml`. Judged against the
 Step 4 kill criterion written at 01:04, unchanged.
+
+## Step 4d criterion (written before the run, 03:40)
+
+Run `python scripts/m2_speed.py configs/m2_speed.yaml`: local RTX 3070 only (the script asserts it),
+Bistro interior fast_turn, 149 loop frames, the first 20 dropped, 129 timed. p50 and p99 come from the
+uninstrumented pass; the stage medians come from a second, instrumented pass. Variants:
+- B0;
+- k3 with: the full VAE; full VAE + TAA 0.2; full VAE with `cond: latent`; TAESD; fine-tuned TAESD;
+  fine-tuned TAESD with `cond: latent`; the temporal decoder (lam 1) with `cond: latent`.
+
+Speed does not depend on which decoder wins Step 4, so all candidates are timed now. The "fastest
+path" in the report is the fastest variant whose quality passes Step 4 (judged when the Step 4 results
+arrive).
+
+Choice: the host has 16.2 GB free (03:38) and WSL was stopped, so this is the only local job. It is a
+new job, not a restart of the stopped render, keep-alive or drop loop; those stay stopped.
+
+Kill rules:
+- Abort if host free memory falls below 3 GB.
+- If the job fails twice, 4d is skipped and logged.
+
+Reading rules, fixed now:
+- A speedup is claimed only from p50 ratios within this one run.
+- The Phase 0 ceiling for 3 steps with the full VAE is 2.55x; k3_vae is checked against it.
+- A tiny decoder counts as a speed gain only if its p99 is below k3_vae's p50.
