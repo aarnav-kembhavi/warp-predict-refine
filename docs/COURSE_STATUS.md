@@ -1,0 +1,55 @@
+# COURSE_STATUS.md: course deliverables, what exists and who owns what (2026-11-19)
+
+Read from the repository on 2026-11-19 (branches `main`, `exp/noise-transport`, `exp/measurement-v2`,
+`origin/track/e/core-evaluation-control`). Report only: no other track's work was done here.
+Owners from TEAM_PLAN.md Section 2: **G** = Person 3 (geometry and kernels), **D** = Person 1
+(diffusion pipeline), **E** = Person 2 (evaluation and control).
+
+## CGVR (CS373IA): main deliverable is the CUDA rasterizer (PLAN.md Phase 1)
+
+| Deliverable | Status | Where | Owner |
+|---|---|---|---|
+| Camera model: intrinsics, look-at, projection, (un)projection | **Exists** | `src/wpr/raster/camera.py`, `tests/test_camera.py` | G (written by D in Phase 0) |
+| Nine scripted trajectories, 300 frames each | **Partial**: slow_forward, fast_turn, static only, 150 frames | `camera.py`, `scripts/make_poses.py` | G |
+| `scene.py` glTF loader into GPU arrays | **Missing** | | G |
+| Vertex stage, near plane clipping, back face culling (`.cu`) | **Missing** | no `.cu` file in any branch | G |
+| Binning: count pass, prefix sum, fill pass | **Missing** | | G |
+| Tile raster: edge functions, perspective correct barycentrics, z-buffer, attribute interpolation, bilinear texture lookup | **Missing** | | G |
+| G-buffer output in FrameDiffuser conventions | **Exists for Blender G-buffers** (`gbuffer_io.py`, conventions verified, `docs/CONVENTIONS.md`); not yet fed by a rasterizer | `src/wpr/raster/gbuffer_io.py`, `tests/test_gbuffer_io.py` | G |
+| Rasterizer unit tests (single triangle, overlap, near plane crossing, back facing) | **Missing** | | G |
+| Blender reference check (IoU > 0.995, depth error, normal error) and Gate 1 | **Missing** (the Blender side exists: `scripts/blender_export_gbuffer.py`, unprojection check in each pack's `meta.json`) | | G |
+| Reprojection and validity (disocclusion) | **PyTorch reference exists**, 6 of 6 analytic tests pass; CUDA kernel missing | `src/wpr/reproject/reproject.py`, `tests/test_reproject.py` | G (reference written by D) |
+| Disocclusion analysis and geometry figures | **Partial**: validity reason codes and per frame fractions are logged in every Gate 3 / oracle run; no figure yet | `runs/*gate3*`, `runs/*m2_oracle*` | G figures, E data |
+| Report sections: viewing pipeline, projection, clipping, visible surface detection, raster algorithms, disocclusion | **Missing** | | G (with D for viewing and projection) |
+
+## PAGP (CS372IA): kernels plus profiling (PLAN.md Phases 1, 2, 6)
+
+| Deliverable | Status | Where | Owner |
+|---|---|---|---|
+| Hand written CUDA kernels (raster, binning, prefix sum) | **Missing** | | G |
+| `reproject.cu` matching the PyTorch reference, and Gate 2 | **Missing** | | G |
+| `reduce.cu` (per frame feature reductions) | **Missing** (features computed in PyTorch: `src/wpr/eval/references.py`, Track E's `src/wpr/eval/features.py` on their branch) | | G |
+| Kernel study: occupancy, memory vs compute bound, tile size, coalescing, fused vs separate validity passes | **Missing** (no kernels to study) | | G |
+| CUDA streams: raster / reproject on a second stream during denoising | **Missing** | | G with D |
+| Profiling of the diffusion pipeline, stage breakdown (where the time goes, fp16 vs fp32) | **Exists for 10 steps** | `docs/RESULTS.md` Phase 0, `scripts/profile_baseline.py`, `runs/2026-11-11_223117_p0_hillside_sponza_fp16_profile` | D |
+| Stage breakdown stacked bars for N = 10 and N = 3 | **In progress this session** (Step 4d, local RTX 3070) | `docs/SESSION_LOG.md` | D |
+| Pipeline optimisations each measured alone (fp16, channels_last, SDPA, torch.compile, tiny VAE, latent reuse) | **Partial**: fp16 vs fp32 measured; tiny VAE and latent reuse measured this session (Step 4); channels_last, SDPA, torch.compile not measured | | D |
+| Latency model t(N) = t_fixed + N t_step checked against measurements | **Partial**: fitted in Phase 0 for 10 steps (t_fixed 347 ms, t_step 230 ms, fp16); not yet checked at other N | `docs/RESULTS.md` | D |
+| Amdahl analysis | **Missing** (needs the N = 3 breakdown) | | D |
+| Report sections: kernels, binning and prefix sums, streams, fusion, profiling, Amdahl | **Missing** | | G (kernels), D (profiling) |
+
+## Shared items
+
+| Item | Status | Owner |
+|---|---|---|
+| Ask the PAGP examiner whether a tile rasterizer, a reprojection kernel and a profiling study meet the bar (PLAN.md open question 1) | Not recorded anywhere in the repo | everyone |
+| `docs/INTERFACES.md` v1 agreed (OpenCV camera there, OpenGL in Phase 0 code) | Draft; Track E edited the feature section on their branch | G and E |
+| `docs/HARDWARE.md` entries for Persons 2 and 3 | Only Person 1's card recorded | E, G |
+| CODEOWNERS handles for Persons 2 and 3 | Placeholder | Person 1 |
+
+## Reading
+
+The ML side (Tracks D and E) has far more evidence than the course side. **Every CGVR core item and
+every PAGP kernel item belongs to Track G and none of it exists in the repository yet.** Without a
+rasterizer and at least the reprojection kernel, neither course's core deliverable can be submitted,
+whatever the research result. This is the most urgent team item, independent of the paper.
