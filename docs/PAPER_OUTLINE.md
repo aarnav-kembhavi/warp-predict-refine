@@ -1,0 +1,109 @@
+# PAPER_OUTLINE.md: the paper the data supports (2026-11-19)
+
+Every number cited here is in `docs/CLAIMS.md` with its run directory. The outline uses only claims
+marked holds or fails there. Section 5 has two versions, and the Step 4 result decides which one is
+used.
+
+## Working title
+
+**Measuring an autoregressive G-buffer diffusion renderer: what it uses, how many steps it needs, and
+why closed-loop LPIPS misleads.**
+
+Type: an analysis and evaluation paper with negative results. It fits a workshop or a short paper:
+- Eurographics or EGSR short papers;
+- a CVPR or ICCV workshop on neural rendering or evaluation;
+- a TMLR-style venue that values careful negatives.
+
+It is not an A* main-track paper. There is no new method that wins, there are two scenes from one asset
+pack, and the model is evaluated outside its training domain.
+
+## Contributions
+
+1. **A same-history measurement protocol** for stochastic autoregressive renderers (`docs/EVAL_PROTOCOL.md`).
+   - It uses the seed floor from the same history, the ratio R_k, and sanity baselines (FREEZE and
+     BLUR) that every threshold must reject.
+   - It uses the same-latent reference for decoder claims, and temporal metrics on geometrically valid
+     pixels with the base colour flicker floor.
+   - The old ruler (LPIPS against a closed-loop sample, delta 0.126) accepts a frozen frame on a static
+     camera (A2, A3).
+2. **Characterisation of FrameDiffuser on out-of-domain scenes.**
+   - Indoors and outdoors it uses base colour and nothing else above seed noise (B1, B2).
+   - Outdoors it reacts to a wrong global depth scale but not to spatial depth structure (B3).
+   - The closed loop is stable only with decorrelated noise (B4).
+3. **Negative results with their mechanisms.**
+   - Warp start fails (C1).
+   - Geometry-transported noise is not a flicker fix (B5).
+   - Geometry features do not predict the per-frame step count: oracle k is a 3-vs-4 flip that
+     geometry does not explain (C2). The outdoor result (C2o) is pending.
+   - Cross-frame feature caching gains less than one seed floor (C4).
+   - A G-buffer guided tiny decoder gains nothing over a fine-tuned one at 512² (C5).
+4. **(Step 4) Decoder and temporal stability** (Section 5 below).
+
+## Sections
+
+1. **Introduction.**
+   - Real-time neural rendering from G-buffers. FrameDiffuser runs at about 1 FPS and reports no
+     temporal metric.
+   - Question: where can a rasterizer's exact geometry help an autoregressive diffusion renderer?
+   - Answer: much less than expected, and the standard ruler would have told us otherwise.
+2. **Related work.**
+   - Diffusion G-buffer renderers: FrameDiffuser, RenderFlow, AlayaRenderer-Flash.
+   - Warped noise: How I Warped Your Noise, Go-with-the-Flow, Warped Diffusion, CameraNoise.
+   - Caching: DeepCache, WorldCache, ReFrame.
+   - Tiny autoencoders: TAESD.
+   - Temporal stability metrics: tLPIPS and flicker.
+   - Each citation must be checked against its PDF; FABLE.md at `e0627d6` was summary-based.
+3. **Setup.**
+   - Model: SD 1.5 with ControlNetEx and ControlLoRA; UniPC with 10 steps as B0; fp16; same seed per
+     frame.
+   - Scenes and trajectories: Bistro interior and exterior (CC BY 4.0), Blender G-buffers, PyTorch
+     reference reprojection.
+4. **Measurement protocol** (contribution 1).
+   - How the ruler fails: A1, A2.
+   - Same-history references, R_k, the FREEZE and BLUR validity rule: A3.
+   - Temporal metrics and the floor: A4, A5.
+5. **Decoder and temporal stability.** One of two versions:
+   - **5a. If the temporal decoder lies below the TAA curve (D2 holds):** "Geometry belongs in the
+     decoder, not the denoiser."
+     - The reprojected previous output and validity mask lower flicker at equal fidelity, which TAA
+       cannot do.
+     - Add `cond: latent` (D3) and the speed result (D4).
+     - This becomes the paper's positive result. It needs D4 measured on the 3070 and the outdoor
+       hold-out.
+   - **5b. If full VAE + TAA reaches the temporal decoder's curve (D2 fails):** report the temporal
+     decoder as a negative result. Keep fine-tuned TAESD as a speed result only (D1, D4) and say so.
+     The paper stays an analysis paper.
+6. **Characterisation** (contribution 2): B1, B2, B3, B4.
+7. **What does not work, and why** (contribution 3): C1, B5, C2 (and C2o), C4, C5; C3 as the context
+   for C2.
+8. **Limitations.**
+   - Out of the model's training domain; the FrameDiffuser training data was not found.
+   - One asset pack, two scenes, three trajectories, one seed for the main runs.
+   - Blender G-buffers, not the course rasterizer.
+   - The old-ruler parts (B4, B5, C4) are 50 frames.
+   - Only slow_forward was rendered outdoors.
+9. **Conclusion.**
+
+## Figures and tables, mapped to runs
+
+| # | Figure / table | Source run(s) | Exists? |
+|---|---|---|---|
+| F1 | Pipeline diagram: rasterizer → G-buffer → FrameDiffuser closed loop → decoder (+ history) | none (drawn) | no |
+| F2 | The ruler failing: FREEZE and BLUR R distributions vs thresholds, per trajectory | `runs/kaggle/m2-oracle-*/runs/*/frames.csv` | partly: `docs/m2/rk_indoor.png` has the FREEZE and BLUR medians |
+| F3 | R_k box plots, k ∈ {1, 2, 3, 4, 6, 8}, indoor (+ outdoor) | same, plus `runs/kaggle/m2-oracle-ext-sf2/...` | indoor yes (`docs/m2/rk_indoor.png`); outdoor pending |
+| F4 | Oracle-k histograms at 0.5×, and feature-vs-R_k3 Spearman with 95% CIs (forest plot) | `analysis.json` of the oracle runs | no (data exists; `scripts/m2_plots.py` needs a `forest` mode) |
+| T1 | Input sensitivity, indoor and outdoor, as a ratio to the seed difference | `runs/2026-11-12_073025_...`, `runs/2026-11-19_005728_...` | tables exist in `docs/GATES.md` and `docs/SESSION_LOG.md` |
+| F5 | Outdoor contact sheet | `runs/2026-11-12_043359_p0_downtownwest_bistro_ext_gate0` | yes (`docs/m2/ext_contact_6.jpg`) |
+| F6 | Warp start failure: contact sheet and LPIPS vs steps | Gate 3 runs | yes (`docs/gate3/gate3_contact.jpg`, `gate3_lpips_vs_steps.png`) |
+| F7 | Noise correlation vs stability: flicker and LPIPS vs alpha, by trajectory | `runs/kaggle/lab-noise/runs/*` | no (data exists) |
+| T2 | Feature caching table (LPIPS and time within one GPU) | `runs/kaggle/lab-xframe/runs/*`, `runs/kaggle/lab-cache/runs/*`, `runs/2026-11-16_204206_...` | no (data exists) |
+| F8 | Fidelity vs flicker: full VAE + TAA curve, temporal decoder curve, TAESD, fine-tuned TAESD, flicker floor | `runs/kaggle/m2-dec-int/...`, `runs/kaggle/m2-dec-ext/...` via `scripts/m2_plots.py dec` | pending |
+| F9 | Stage breakdown bars, B0 vs fastest path (3070) | `scripts/m2_speed.py` | not measured |
+| F10 | Video or frame strip: B0 vs TAA vs temporal decoder on fast_turn | `frames/` of the decoder runs | pending |
+
+## What a stronger version would need (not in scope tonight)
+
+- A scene in the model's training domain, or the FrameDiffuser authors' data.
+- A second asset pack, with at least one held-out scene for any decoder claim.
+- Several seeds for the main oracle runs.
+- The course rasterizer producing the G-buffers (Track G), which also closes the course deliverables.
