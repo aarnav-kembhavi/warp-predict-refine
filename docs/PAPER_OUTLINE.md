@@ -1,8 +1,8 @@
 # PAPER_OUTLINE.md: the paper the data supports (2026-11-19)
 
 Every number cited here is in `docs/CLAIMS.md` with its run directory. The outline uses only claims
-marked holds or fails there. Section 5 has two versions, and the Step 4 result decides which one is
-used.
+marked holds or fails there. Section 5 is resolved: Step 4 found that the temporal decoder adds nothing
+over TAA (D2 fails), so the paper is an analysis paper.
 
 ## Working title
 
@@ -34,10 +34,12 @@ pack, and the model is evaluated outside its training domain.
    - Warp start fails (C1).
    - Geometry-transported noise is not a flicker fix (B5).
    - Geometry features do not predict the per-frame step count: oracle k is a 3-vs-4 flip that
-     geometry does not explain (C2). The outdoor result (C2o) is pending.
+     geometry does not explain (C2), indoors and outdoors (C2o).
    - Cross-frame feature caching gains less than one seed floor (C4).
    - A G-buffer guided tiny decoder gains nothing over a fine-tuned one at 512² (C5).
-4. **(Step 4) Decoder and temporal stability** (Section 5 below).
+4. **Decoder and temporal stability.** A learned temporal decoder does not beat plain TAA after the
+   full VAE (D2); fine-tuned TAESD is a speed result only (D1, D4); latent reuse does not transfer
+   outdoors (D3).
 
 ## Sections
 
@@ -62,17 +64,16 @@ pack, and the model is evaluated outside its training domain.
    - How the ruler fails: A1, A2.
    - Same-history references, R_k, the FREEZE and BLUR validity rule: A3.
    - Temporal metrics and the floor: A4, A5.
-5. **Decoder and temporal stability.** One of two versions:
-   - **5a. If the temporal decoder lies below the TAA curve (D2 holds):** "Geometry belongs in the
-     decoder, not the denoiser."
-     - The reprojected previous output and validity mask lower flicker at equal fidelity, which TAA
-       cannot do.
-     - Add `cond: latent` (D3) and the speed result (D4).
-     - This becomes the paper's positive result. It needs D4 measured on the 3070 and the outdoor
-       hold-out.
-   - **5b. If full VAE + TAA reaches the temporal decoder's curve (D2 fails):** report the temporal
-     decoder as a negative result. Keep fine-tuned TAESD as a speed result only (D1, D4) and say so.
-     The paper stays an analysis paper.
+5. **Decoder and temporal stability** (version 5b: D2 failed, kill criterion met).
+   - Fidelity against the same latent vs flicker on valid pixels (F8), indoors and on the outdoor
+     hold-out.
+   - Full VAE + TAA dominates every temporal decoder point. The learned history input adds nothing that
+     a 10-line exponential blend does not.
+   - Discuss the metric: flicker against the warped displayed frame favours TAA. TAA at alpha 0.2 and
+     0.1 goes below the base colour flicker floor (ghosting). Only alpha 0.4 stays above it, and it
+     alone dominates.
+   - Fine-tuned TAESD is kept as a speed result only (D1, D4).
+   - `cond: latent` holds indoors and fails outdoors (D3).
 6. **Characterisation** (contribution 2): B1, B2, B3, B4.
 7. **What does not work, and why** (contribution 3): C1, B5, C2 (and C2o), C4, C5; C3 as the context
    for C2.
@@ -90,16 +91,16 @@ pack, and the model is evaluated outside its training domain.
 |---|---|---|---|
 | F1 | Pipeline diagram: rasterizer → G-buffer → FrameDiffuser closed loop → decoder (+ history) | none (drawn) | no |
 | F2 | The ruler failing: FREEZE and BLUR R distributions vs thresholds, per trajectory | `runs/kaggle/m2-oracle-*/runs/*/frames.csv` | partly: `docs/m2/rk_indoor.png` has the FREEZE and BLUR medians |
-| F3 | R_k box plots, k ∈ {1, 2, 3, 4, 6, 8}, indoor (+ outdoor) | same, plus `runs/kaggle/m2-oracle-ext-sf2/...` | indoor yes (`docs/m2/rk_indoor.png`); outdoor pending |
+| F3 | R_k box plots, k ∈ {1, 2, 3, 4, 6, 8}, indoor (+ outdoor) | same, plus `runs/kaggle/m2-oracle-ext-sf2/...` | yes (`docs/m2/rk_indoor.png`, `docs/m2/rk_outdoor.png`) |
 | F4 | Oracle-k histograms at 0.5×, and feature-vs-R_k3 Spearman with 95% CIs (forest plot) | `analysis.json` of the oracle runs | forest plot indoor yes (`docs/m2/forest_indoor.png`, static omitted: constant features); histograms no |
 | T1 | Input sensitivity, indoor and outdoor, as a ratio to the seed difference | `runs/2026-11-12_073025_...`, `runs/2026-11-19_005728_...` | tables exist in `docs/GATES.md` and `docs/SESSION_LOG.md` |
 | F5 | Outdoor contact sheet | `runs/2026-11-12_043359_p0_downtownwest_bistro_ext_gate0` | yes (`docs/m2/ext_contact_6.jpg`) |
 | F6 | Warp start failure: contact sheet and LPIPS vs steps | Gate 3 runs | yes (`docs/gate3/gate3_contact.jpg`, `gate3_lpips_vs_steps.png`) |
 | F7 | Noise correlation vs stability: flicker and LPIPS vs alpha, by trajectory | `runs/kaggle/lab-noise/runs/*` | no (data exists) |
 | T2 | Feature caching table (LPIPS and time within one GPU) | `runs/kaggle/lab-xframe/runs/*`, `runs/kaggle/lab-cache/runs/*`, `runs/2026-11-16_204206_...` | no (data exists) |
-| F8 | Fidelity vs flicker: full VAE + TAA curve, temporal decoder curve, TAESD, fine-tuned TAESD, flicker floor | `runs/kaggle/m2-dec-int/...`, `runs/kaggle/m2-dec-ext/...` via `scripts/m2_plots.py dec` | pending |
+| F8 | Fidelity vs flicker: full VAE + TAA curve, temporal decoder curve, TAESD, fine-tuned TAESD, flicker floor | `runs/kaggle/m2-dec-int/runs/2026-11-18_214940_...`, `runs/kaggle/m2-dec-ext/runs/2026-11-18_214824_...` | yes (`docs/m2/dec_indoor_fast_turn.png`, `docs/m2/dec_outdoor_slow_forward.png`) |
 | F9 | Stage breakdown bars, B0 vs fastest path (3070) | `scripts/m2_speed.py` | not measured |
-| F10 | Video or frame strip: B0 vs TAA vs temporal decoder on fast_turn | `frames/` of the decoder runs | pending |
+| F10 | Video or frame strip: B0 vs TAA vs temporal decoder on fast_turn | `frames/` of the decoder runs (frames 30, 90, 140 per variant) | frames exist; strip not assembled |
 
 ## What a stronger version would need (not in scope tonight)
 
