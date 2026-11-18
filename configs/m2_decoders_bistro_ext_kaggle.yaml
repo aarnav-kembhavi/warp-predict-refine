@@ -1,0 +1,29 @@
+# Kaggle copy (checkpoints mounted at ckpt/). measurement-v2 Step 4: decoders and TAA, closed loop at k = 3, against the full VAE decode of the same latent.
+name: m2_decoders_bistro_ext_kaggle
+pack: data/seq/bistro_exterior
+scene: bistro_exterior
+trajectories: [slow_forward]
+frames: 150
+resolution: 512
+env: DowntownWest
+prompt: "A mid-western downtown shopping street on a sunny day, colorful storefronts, urban architecture"
+precision: fp16
+seed: 0
+k: 3
+exposure: auto
+convention:
+  depth_far: 400.0
+sky_inject: prev
+contact_frames: [30, 90, 140]
+variants:
+  - {name: vae, dec: sd}
+  - {name: vae_taa0.4, dec: sd, taa: 0.4}
+  - {name: vae_taa0.2, dec: sd, taa: 0.2}
+  - {name: vae_taa0.1, dec: sd, taa: 0.1}
+  - {name: vae_latcond, dec: sd, cond: latent}
+  - {name: taesd, dec: taesd}
+  - {name: ft_nog, dec: ckpt/gdec_nog.gdec}
+  - {name: ft_nog_latcond, dec: ckpt/gdec_nog.gdec, cond: latent}
+  - {name: temporal_lam0.25, dec: ckpt/gdec_t_lam0.25.gdec}
+  - {name: temporal_lam1, dec: ckpt/gdec_t_lam1.gdec}
+  - {name: temporal_lam4, dec: ckpt/gdec_t_lam4.gdec}

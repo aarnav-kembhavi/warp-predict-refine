@@ -42,18 +42,24 @@ if not os.path.exists(f"{R}/third_party/FrameDiffuser/.git"):
     sh(f"git clone -q __FD_URL__ {R}/third_party/FrameDiffuser")
 sh(f"cd {R}/third_party/FrameDiffuser && git checkout -q __FD_COMMIT__")
 M = "/tmp/wpr_models"
-B = "https://huggingface.co/Obeisswenger/FrameDiffuser-Models/resolve/main/Hillside"
-os.makedirs(f"{M}/Hillside/controlnet", exist_ok=True)
-for f in ["controlnet/config.json", "controlnet/diffusion_pytorch_model.safetensors", "controllora.safetensors"]:
-    sh(f"curl -sfL --retry 5 -o {M}/Hillside/{f} {B}/{f}")
+for env in ["Hillside", "DowntownWest"]:
+    B = f"https://huggingface.co/Obeisswenger/FrameDiffuser-Models/resolve/main/{env}"
+    os.makedirs(f"{M}/{env}/controlnet", exist_ok=True)
+    lora = "controllora.safetensors" if env == "Hillside" else "pytorch_lora_weights.safetensors"
+    for f in ["controlnet/config.json", "controlnet/diffusion_pytorch_model.safetensors", lora]:
+        sh(f"curl -sfL --retry 5 -o {M}/{env}/{f} {B}/{f}")
+    print(env, "weights:", sorted(os.listdir(f"{M}/{env}")), flush=True)
 hits = glob.glob("/kaggle/input/**/bistro_interior", recursive=True)
 print("pack:", hits, flush=True)
 os.makedirs(f"{R}/data/seq", exist_ok=True)
 os.symlink(hits[0], f"{R}/data/seq/bistro_interior")
-for name in ["bistro_exterior", "gdec"]:
+for name in ["bistro_exterior", "gdec", "ckpt"]:
     more = [h for h in glob.glob(f"/kaggle/input/**/{name}", recursive=True) if os.path.isdir(h)]
+    if name == "ckpt":  # the folder that actually holds the .gdec files (zip extraction may nest it)
+        more = sorted({os.path.dirname(p) for p in glob.glob("/kaggle/input/**/ckpt/**/*.gdec", recursive=True)})
     if more:
-        dst = f"{R}/data/seq/{name}" if name.startswith("bistro") else f"{R}/data/{name}"
+        dst = (f"{R}/data/seq/{name}" if name.startswith("bistro") else f"{R}/ckpt" if name == "ckpt"
+               else f"{R}/data/{name}")
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         os.symlink(more[0], dst)
         print("linked", more[0], "->", dst, flush=True)

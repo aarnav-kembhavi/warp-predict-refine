@@ -235,3 +235,30 @@ Choices:
 - Step 4 evaluation runs on Kaggle too (fidelity and flicker only; no timing from Kaggle). The outdoor
   decoder hold-out uses exterior slow_forward, since fast_turn did not render.
 - Step 4d (latency) needs the local RTX 3070 and is left until local jobs may run again.
+
+## 03:15 Step 4 training finished; Step 3b failure 1 of 2
+
+Training (Kaggle T4, kernels `m2-gdec-nog-t025` on account 1, `m2-gdec-t1` on account 2, `m2-gdec-t4` on account 3)
+finished, checkpoints in `runs/kaggle/m2-gdec-*/runs/gdec/`. The training script's own validation (open loop, data
+frames, not the Step 4 closed loop measure) from the `.gdec.json` files:
+
+| checkpoint | LPIPS | PSNR | flicker |
+|---|---|---|---|
+| gdec_nog (no G-buffer) | 0.0442 | 32.01 | not logged |
+| gdec_t_lam0.25 | 0.0420 | 32.22 | 0.0242 |
+| gdec_t_lam1 | 0.0451 | 31.60 | 0.0224 |
+| gdec_t_lam4 | 0.0990 | 22.41 | 0.0132 |
+
+lam 4 buys flicker with a large fidelity loss in this open loop check. The Step 4 verdict still comes only from the
+closed loop runs below.
+
+Step 3b failed before measuring: the kernel template downloaded only the Hillside weights, so DowntownWest was
+missing (`FileNotFoundError .../DowntownWest/controlnet/config.json`, log
+`runs/kaggle/m2-oracle-ext-slow-forward/`). Launcher bug, not a result. Fix: download both environments (the
+DowntownWest LoRA is `pytorch_lora_weights.safetensors` on the hub). Relaunched as `m2-oracle-ext-sf2`; a second
+failure means 3b is skipped.
+
+Step 4a/4b evaluation launched on Kaggle: checkpoints uploaded as the private dataset `wpr-gdec-ckpt-v1` (accounts
+1, 2); kernels `m2-dec-int` (interior fast_turn, held out from decoder training) and `m2-dec-ext` (exterior
+slow_forward, outdoor hold-out), configs `configs/m2_decoders_bistro_{int,ext}_kaggle.yaml`. Judged against the
+Step 4 kill criterion written at 01:04, unchanged.
