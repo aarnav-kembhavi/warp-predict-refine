@@ -1,0 +1,347 @@
+{
+ "frames": 149,
+ "seed_floor": {
+  "mean": 0.05548349757922576,
+  "p10": 0.030459114164114,
+  "median": 0.05514843761920929,
+  "p90": 0.07938962727785112
+ },
+ "R": {
+  "k1": {
+   "p10": 4.863136878504734,
+   "median": 6.875403267246065,
+   "p90": 11.015834716716151,
+   "frac_below_1": 0.0,
+   "step_effect_mean": 0.36809753181550325
+  },
+  "k2": {
+   "p10": 1.3131907663347624,
+   "median": 1.9773037410977048,
+   "p90": 2.9040934537607472,
+   "frac_below_1": 0.04697986577181208,
+   "step_effect_mean": 0.1037183352214778
+  },
+  "k3": {
+   "p10": 0.3851810297529447,
+   "median": 0.6190746083525946,
+   "p90": 0.8660614643735169,
+   "frac_below_1": 0.9395973154362416,
+   "step_effect_mean": 0.03290443095197314
+  },
+  "k4": {
+   "p10": 0.13818540083079636,
+   "median": 0.27048740961217665,
+   "p90": 0.3449566856492722,
+   "frac_below_1": 1.0,
+   "step_effect_mean": 0.014075276707517822
+  },
+  "k6": {
+   "p10": 0.03896548172592202,
+   "median": 0.08720865065402432,
+   "p90": 0.10634916313382105,
+   "frac_below_1": 1.0,
+   "step_effect_mean": 0.004346247876122369
+  },
+  "k8": {
+   "p10": 0.014313175269020434,
+   "median": 0.026705458954710076,
+   "p90": 0.043115419503072204,
+   "frac_below_1": 1.0,
+   "step_effect_mean": 0.0014634381292345652
+  }
+ },
+ "freeze": {
+  "lpips_mean": 0.043622102738426836,
+  "R_p10": 0.5149817422992686,
+  "R_median": 0.8487376955641261,
+  "R_p90": 1.1112070586520797,
+  "passes": {
+   "0.5x": 0.09395973154362416,
+   "1.0x": 0.8523489932885906,
+   "2.0x": 0.9932885906040269
+  }
+ },
+ "blur": {
+  "lpips_mean": 0.5585118236157718,
+  "R_p10": 7.127394274546853,
+  "R_median": 10.147739026423256,
+  "R_p90": 18.16949913241174,
+  "passes": {
+   "0.5x": 0.0,
+   "1.0x": 0.0,
+   "2.0x": 0.0
+  }
+ },
+ "oracle": {
+  "0.5x": {
+   "hist": {
+    "3": 32,
+    "4": 116,
+    "6": 1
+   },
+   "mode_share": 0.7785234899328859,
+   "constant": false
+  },
+  "1.0x": {
+   "hist": {
+    "2": 7,
+    "3": 133,
+    "4": 9
+   },
+   "mode_share": 0.8926174496644296,
+   "constant": false
+  },
+  "2.0x": {
+   "hist": {
+    "2": 81,
+    "3": 68
+   },
+   "mode_share": 0.5436241610738255,
+   "constant": false
+  }
+ },
+ "kill_criterion_constant_at_all_thresholds": false,
+ "spearman": {
+  "frac_valid": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "frac_disoccluded": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "frac_out_of_bounds": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "motion_mean": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "motion_p95": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "spec_risk_mean_valid": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "depth_edge_density": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "camera_translation": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  },
+  "camera_rotation_deg": {
+   "oracle_0.5x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_1.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "oracle_2.0x": [
+    NaN,
+    NaN,
+    NaN
+   ],
+   "R_k3": [
+    NaN,
+    NaN,
+    NaN
+   ]
+  }
+ },
+ "features_not_measured": {
+  "runtime_residual": "no controller in an open loop oracle"
+ },
+ "temporal": {
+  "B0": {
+   "flicker": 0.021461938264085944,
+   "tlpips": 0.04980297409148024
+  },
+  "alt": {
+   "flicker": 0.02169268305769703,
+   "tlpips": 0.05043210327975302
+  },
+  "blur": {
+   "flicker": 0.03552080830871659,
+   "tlpips": 0.5690150124914695
+  },
+  "freeze": {
+   "flicker": 0.0,
+   "tlpips": 0.006605827849633342
+  },
+  "base_colour_floor": {
+   "flicker": 0.0
+  },
+  "k1": {
+   "flicker": 0.07371567259698907
+  },
+  "k2": {
+   "flicker": 0.03242113034947206
+  },
+  "k3": {
+   "flicker": 0.02390760556488429
+  },
+  "k4": {
+   "flicker": 0.021536463671582656
+  },
+  "k6": {
+   "flicker": 0.020836937591283515
+  },
+  "k8": {
+   "flicker": 0.020998898906095714
+  }
+ },
+ "taesd_vs_vae_lpips_mean": 0.09324500064721844
+}

@@ -81,7 +81,7 @@ The output counts as **garbage** (skip 3b and 3c) if either:
 Otherwise 3b proceeds. The table is judged against this run's own seed_only row, not the indoor 0.063
 (the `ratio_to_floor` column in summary.json still uses 0.063 from the config and is ignored).
 
-## Step 4 kill criterion (written before any Step 4 GPU job, 01:05)
+## Step 4 kill criterion (written before any Step 4 GPU job, 01:04)
 
 Closed loop at k = 3 on Bistro interior fast_turn (held out from decoder training), seed 0, 149 frames.
 Every method is scored by LPIPS of its displayed frame against the full SD VAE decode of the same
@@ -113,7 +113,7 @@ Choices:
   about 3 MB per frame instead of 12.5 MB. The float32 cache (7.4 GB for 596 frames) is the likely
   cause of the low memory kill in the previous session.
 
-## Step 3a result (01:12): passes, 3b proceeds
+## Step 3a result (01:08): passes, 3b proceeds
 
 Run `runs/2026-11-19_005728_m2_input_sensitivity_bistro_ext` (30 frames, DowntownWest, RTX 3070).
 LPIPS against the unmodified output, same history, same seed; ratio to this run's seed_only row:
@@ -139,3 +139,70 @@ depth structure.
 Next on the local GPU: render the 150 frame exterior pack (`scripts/render_ext_pack.sh`, all three
 trajectories from the Gate 0 street view). Kill / skip rule for the render: if Blender fails twice on a
 trajectory (for example host memory), that trajectory is skipped and 3b runs on what rendered.
+
+## 01:15 host memory
+
+During the exterior render, Windows had 1.5 GB free: the WSL VM (vmmemWSL 18.9 GB) was holding about
+10 GB of Linux page cache (Blender itself used 2.3 GB). Choice: drop the Linux page cache every 5
+minutes from a background loop (`echo 1 > /proc/sys/vm/drop_caches` as root); after the first drop,
+4.6 GB was available on Windows. No WSL restart (it would kill the render). For the human: adding
+`autoMemoryReclaim=dropcache` under `[experimental]` in `.wslconfig` would make this permanent; not
+changed tonight.
+
+## Step 2 result (01:40): indoor oracle, judged against the criterion written at 00:55
+
+Runs (Kaggle T4, fidelity only; Kaggle clock is UTC):
+`runs/kaggle/m2-oracle-slow-forward/runs/2026-11-18_192858_m2_oracle_bistro_int_slow_forward`,
+`runs/kaggle/m2-oracle-fast-turn/runs/2026-11-18_192900_m2_oracle_bistro_int_fast_turn`,
+`runs/kaggle/m2-oracle-static/runs/2026-11-18_192856_m2_oracle_bistro_int_static`.
+149 frames each (frames 1 to 149; frame 0 is the shared stand-in). Every raw number is in `frames.csv`,
+the analysis in `analysis.json` of each run.
+
+| | slow_forward | fast_turn | static |
+|---|---|---|---|
+| seed floor LPIPS, median (p10 to p90) | 0.044 (0.038 to 0.051) | 0.066 (0.051 to 0.085) | 0.055 (0.031 to 0.079) |
+| R_k1 median | 5.86 | 3.99 | 6.88 |
+| R_k2 median (p10 to p90) | 1.42 (1.14 to 1.60) | 1.39 (1.17 to 1.65) | 1.98 (1.31 to 2.90) |
+| R_k3 median (p10 to p90) | 0.60 (0.51 to 0.67) | 0.62 (0.48 to 0.71) | 0.62 (0.39 to 0.87) |
+| R_k4 median | 0.33 | 0.33 | 0.27 |
+| frames with R_k3 < 1 | 100% | 100% | 94% |
+| FREEZE R median; passes 0.5x / 1x / 2x | 1.39; 0% / 4% / **100%** | 5.51; 0% / 0% / 0% | **0.85; 9% / 85% / 99%** |
+| BLUR R median; passes | 10.94; never | 6.12; never | 10.15; never |
+| oracle k at 0.5x (valid on all three) | {3: 13, 4: 136}, mode 91% | {3: 20, 4: 129}, mode 87% | {3: 32, 4: 116, 6: 1}, mode 78% |
+| oracle k at 1x | {2: 7, 3: 142}, 95% | {2: 4, 3: 145}, 97% | invalid (FREEZE passes 85%) |
+| oracle k at 2x | invalid (FREEZE passes 100%) | {2: 149}, 100% | invalid (FREEZE passes 99%) |
+
+**Ruler validity.** BLUR fails every threshold everywhere. FREEZE passes 2x on slow_forward and 1x and
+2x on static, so by the rule written beforehand those thresholds are invalid there and are not used.
+On a static camera the previous output is closer to B0 than a second seed is (FREEZE R median 0.85):
+the model's per frame randomness is larger than its frame to frame change. Only 0.5x is a valid
+threshold on every trajectory.
+
+**Kill criterion.** Not met as written: oracle k is not constant at 0.5x on fast_turn (87%) or static
+(78%). Per the criterion, the next question is which features predict it.
+
+**Features.** No feature reaches the pre-registered bar (95% interval excluding 0 **and** |rho| >= 0.5)
+on any trajectory, at any valid threshold, or against R_k3. Largest values:
+- fast_turn, oracle at 0.5x: fraction valid rho +0.21 [+0.05, +0.43], camera translation +0.16
+  [+0.04, +0.32]; against R_k3: fraction valid +0.44 [+0.15, +0.68], fraction out of bounds +0.26
+  [+0.06, +0.46], specular risk +0.25 [+0.01, +0.49].
+- slow_forward, oracle at 0.5x: depth edge density +0.19 [+0.05, +0.31], motion +0.18, specular risk
+  +0.18; all |rho| < 0.2.
+- static: every geometry feature is constant (camera does not move), so nothing can predict anything;
+  the variation of oracle k there is entirely the model's own randomness.
+
+**Verdict (indoor).** The variation in oracle k is a one step flip between k = 3 and k = 4 at the
+strict threshold, because R_k3 sits close to 0.5 (p10 to p90 roughly 0.4 to 0.9). Its frame to frame
+changes are not explained by geometry. Two steps are clearly too few (R_k2 > 1 on 95% or more of frames)
+and three steps are always within the seed floor (R_k3 < 1 on 94% to 100%). The original project is
+**not** reopened: nothing for a geometry driven controller to predict beyond "use 3 or 4".
+
+Temporal metrics (from the same runs; flicker / tLPIPS on valid pixels): B0 0.0295 / 0.122 on
+fast_turn, 0.0223 / 0.074 on slow_forward, 0.0215 / 0.050 on static; the other seed is the same within
+0.001. k = 3 has the same flicker as B0 (0.0297, 0.0218, 0.0239); k = 1 doubles it or more. Base colour
+flicker floor 0.0129 (fast_turn), 0.0160 (slow_forward), 0.0000 (static). FREEZE has tLPIPS 0.367 on
+fast_turn (rejected) but 0.0066 and flicker 0 on static, as expected: temporal metrics alone cannot
+reject a frozen frame on a static camera.
+
+Calibration: TAESD's decode of B0's latent is 0.062 / 0.074 / 0.093 LPIPS from the full VAE decode
+(fast_turn / slow_forward / static), i.e. 0.9x to 1.7x the seed floor.

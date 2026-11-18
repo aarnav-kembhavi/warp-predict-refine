@@ -1,0 +1,19 @@
+# measurement-v2, Step 3b: outdoor oracle from the same history, same protocol as m2_oracle_bistro_int.
+name: m2_oracle_bistro_ext
+pack: data/seq/bistro_exterior
+scene: bistro_exterior
+trajectories: [slow_forward, fast_turn, static]
+frames: 150
+resolution: 512
+env: DowntownWest
+prompt: "A mid-western downtown shopping street on a sunny day, colorful storefronts, urban architecture"
+precision: fp16
+seed: 0
+seed_alt: 1
+steps: 10
+ks: [1, 2, 3, 4, 6, 8]
+exposure: auto
+convention:
+  depth_far: 400.0
+sky_inject: prev
+contact_frames: [20, 75, 140]
