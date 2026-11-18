@@ -2,6 +2,7 @@
 
   python scripts/m2_plots.py rk  <out.png> <oracle run dir> [...]     R_k distributions per trajectory
   python scripts/m2_plots.py dec <out.png> <decoder_eval run dir>      fidelity vs flicker per method
+  python scripts/m2_plots.py forest <out.png> <oracle run dir> [...] feature Spearman with 95% CIs
 """
 
 import csv
@@ -75,9 +76,40 @@ def plot_dec(out, d):
     fig.savefig(out, dpi=150)
 
 
+def plot_forest(out, dirs, targets=("oracle_0.5x", "R_k3")):
+    """Spearman rho of each feature with each target, 95% moving block bootstrap CI, per trajectory.
+    Shaded band: the pre-registered bar |rho| < 0.5."""
+    an = [(Path(d).name.split("_m2_oracle_")[-1], json.loads((Path(d) / "analysis.json").read_text())) for d in dirs]
+    feats = list(an[0][1]["spearman"])
+    fig, axes = plt.subplots(1, len(targets), figsize=(4.6 * len(targets), 0.32 * len(feats) + 1.4), sharey=True,
+                             squeeze=False)
+    colors = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759"]
+    for ax, tgt in zip(axes[0], targets):
+        ax.axvspan(-0.5, 0.5, color="0.93", zorder=0)
+        ax.axvline(0, color="0.5", lw=0.8)
+        for j, (name, a) in enumerate(an):
+            for i, f in enumerate(feats):
+                rho, lo, hi = a["spearman"][f].get(tgt, [float("nan")] * 3)
+                if rho != rho:
+                    continue
+                y = i + (j - (len(an) - 1) / 2) * 0.22
+                ax.plot([lo, hi], [y, y], color=colors[j % 4], lw=1.4)
+                ax.plot(rho, y, "o", color=colors[j % 4], ms=3.5, label=name if i == 0 else None)
+        ax.set_yticks(range(len(feats)), feats, fontsize=8)
+        ax.set_xlim(-1, 1)
+        ax.set_xlabel(f"Spearman rho with {tgt} (95% block bootstrap)")
+        ax.spines[["top", "right"]].set_visible(False)
+    axes[0][0].invert_yaxis()
+    axes[0][-1].legend(fontsize=7, frameon=False, loc="lower right")
+    plt.tight_layout()
+    fig.savefig(out, dpi=150)
+
+
 if __name__ == "__main__":
     kind, out = sys.argv[1], sys.argv[2]
     if kind == "rk":
         plot_rk(out, sys.argv[3:])
+    elif kind == "forest":
+        plot_forest(out, sys.argv[3:])
     else:
         plot_dec(out, sys.argv[3])

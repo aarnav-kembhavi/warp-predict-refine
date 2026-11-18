@@ -91,7 +91,7 @@ pack, and the model is evaluated outside its training domain.
 | F1 | Pipeline diagram: rasterizer → G-buffer → FrameDiffuser closed loop → decoder (+ history) | none (drawn) | no |
 | F2 | The ruler failing: FREEZE and BLUR R distributions vs thresholds, per trajectory | `runs/kaggle/m2-oracle-*/runs/*/frames.csv` | partly: `docs/m2/rk_indoor.png` has the FREEZE and BLUR medians |
 | F3 | R_k box plots, k ∈ {1, 2, 3, 4, 6, 8}, indoor (+ outdoor) | same, plus `runs/kaggle/m2-oracle-ext-sf2/...` | indoor yes (`docs/m2/rk_indoor.png`); outdoor pending |
-| F4 | Oracle-k histograms at 0.5×, and feature-vs-R_k3 Spearman with 95% CIs (forest plot) | `analysis.json` of the oracle runs | no (data exists; `scripts/m2_plots.py` needs a `forest` mode) |
+| F4 | Oracle-k histograms at 0.5×, and feature-vs-R_k3 Spearman with 95% CIs (forest plot) | `analysis.json` of the oracle runs | forest plot indoor yes (`docs/m2/forest_indoor.png`, static omitted: constant features); histograms no |
 | T1 | Input sensitivity, indoor and outdoor, as a ratio to the seed difference | `runs/2026-11-12_073025_...`, `runs/2026-11-19_005728_...` | tables exist in `docs/GATES.md` and `docs/SESSION_LOG.md` |
 | F5 | Outdoor contact sheet | `runs/2026-11-12_043359_p0_downtownwest_bistro_ext_gate0` | yes (`docs/m2/ext_contact_6.jpg`) |
 | F6 | Warp start failure: contact sheet and LPIPS vs steps | Gate 3 runs | yes (`docs/gate3/gate3_contact.jpg`, `gate3_lpips_vs_steps.png`) |
