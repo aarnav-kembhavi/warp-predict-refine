@@ -61,8 +61,7 @@ while pr.poll() is None:
     print(f"[hb] {round(time.time() - t0)} s, {n} files, {mem}", flush=True)
 print("blender exit", pr.returncode, flush=True)
 txt = open("/kaggle/working/blender.log", errors="replace").read().splitlines()
-print("
-".join(l for l in txt if l.startswith(("[info]", "[warn]")) or "Error" in l or "Traceback" in l)[-4000:], flush=True)
+print(chr(10).join(l for l in txt if l.startswith(("[info]", "[warn]")) or "Error" in l or "Traceback" in l)[-4000:], flush=True)
 print("files:", len(os.listdir(raw)), "seconds", round(time.time() - t0), flush=True)
 shutil.copy(poses, f"/kaggle/working/raw/{OUT}_poses.json")
 shutil.rmtree(R, ignore_errors=True)

@@ -619,3 +619,9 @@ worked: Tesla T4, Blender 4.2.3 LTS **hash 0e22e4fcea03** (same as local), poses
 `CANCEL_ACKNOWLEDGED` 82 s in, as Blender started, with no Blender output and no error. Cause unknown (I did not cancel it;
 candidates: GPU quota of account 1, memory). Attempt 2 runs on account 2 with a heartbeat (memory and file count every
 30 s) and Blender's log written to a file.
+
+### Consistency check, account 2: first push was my own syntax error (not a render failure)
+
+The heartbeat patch put a literal newline inside a string in the generated kernel (SyntaxError at line 38, the kernel
+never started Blender). Fixed (`chr(10).join`), the generated run.py is now syntax-checked locally before waiting, and
+the check is re-pushed on account 2 (kernel version 2). Counted as a bug fix, not as the second failure of the render step.
