@@ -44,9 +44,26 @@ Second: no geometry feature predicts that flip. None reaches |rho| ≥ 0.5 with 
 
 ## 3. Outdoor verdict
 
-It is the same, on the one trajectory that rendered. Oracle k spreads more (2, 3, 4; mode 60%) and depth
-matters more than indoors (0.74× the seed difference vs 0.03×), but nothing predicts the step need. The
-best feature is |rho| 0.24.
+**It splits by trajectory.** Exterior static was not rendered.
+
+- **slow_forward: negative, as indoors.** The best feature is |rho| 0.24.
+- **fast_turn: the pre-registered bar is met, so the original claim reopens for this scene.** More
+  disocclusion and more depth edges mean more steps are needed:
+  - fraction disoccluded vs oracle k at 0.5×: +0.56 [+0.34, +0.67]; vs R_k3: +0.62;
+  - depth edge density vs oracle k: +0.53 [+0.30, +0.65];
+  - fraction valid vs oracle k: −0.54 [−0.66, −0.30].
+
+  `docs/m2/forest_outdoor.png` (run `runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn`).
+
+Post hoc checks on fast_turn:
+- The correlation is with the step effect itself, not the seed floor.
+- It is robust to bootstrap block length, and there is no time trend.
+- **But it is a slow, view-segment effect:** it vanishes after removing a 21-frame running mean.
+
+So the evidence is one trajectory, one seed and a handful of independent view segments, and the effect is
+about one step: at 0.5×, 107 frames need 4, 34 need 3 and 5 need 6.
+
+**Weak but real. It needs replication before it is a claim.**
 
 ## 4. Temporal decoder vs TAA
 
@@ -89,12 +106,17 @@ diffusion renderer: what it uses, how many steps it needs, and why closed-loop L
 four parts:
 - a same-history protocol with FREEZE and BLUR validity checks (the old 0.126 ruler passes a frozen frame);
 - a characterisation: base colour only, decorrelated noise needed;
-- negative results with mechanisms (warp start, noise transport, step-count prediction indoors and outdoors, feature caching, guided decoding, temporal decoding);
+- negative results with mechanisms (warp start, noise transport, step-count prediction indoors and on slow outdoor motion, feature caching, guided decoding, temporal decoding);
+- **one conditional positive:** on a fast outdoor turn, disocclusion and depth edges predict the step need (|rho| 0.53 to 0.63). It is the original claim in a narrow regime and needs replication.
 - a decoder section where TAA wins.
 
 **Strength:** workshop or short paper (EG / EGSR short, a CVPR workshop, TMLR-style). It is not A*: there
-is no winning method, it uses one asset pack, the model runs outside its training domain, and outdoors
-has one trajectory.
+is no winning method, it uses one asset pack, and the model runs outside its training domain. The positive
+outdoor result rests on one trajectory and one seed.
+
+If a second seed and a second outdoor turn replicate it, the paper can be framed around *when* geometry
+predicts denoising effort: with large, varying disocclusion, not otherwise. That is a stronger story than a
+pure analysis paper, but still not A*.
 
 ## 6. Missing course deliverables, by owner (`docs/COURSE_STATUS.md`)
 
@@ -120,8 +142,10 @@ has one trajectory.
    memory pressure. Not changed.
 3. **FABLE.md is empty on disk.** I did not empty it. It is not staged, and the full version is at commit
    `e0627d6`. Restore it (`git checkout FABLE.md`) or keep it as is?
-4. **The paper direction:** go with the analysis paper, or spend more compute first (a second asset pack,
-   several seeds, outdoor trajectories)?
+4. **Replicate the outdoor fast_turn result?** It is cheap on Kaggle (about 30 min per run):
+   - a second seed of the same trajectory (no render needed);
+   - a second outdoor turning trajectory (needs a render, so it depends on item 1).
+   This decides whether the paper is the analysis paper or "when geometry predicts step count".
 5. **The Kaggle datasets** `wpr-gdec-ckpt-v1` (private, accounts 1 and 2) were created this session. Keep
    or delete them.
 6. Gates 0 and 3 are still unsigned.

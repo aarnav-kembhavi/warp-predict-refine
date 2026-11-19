@@ -33,8 +33,12 @@ pack, and the model is evaluated outside its training domain.
 3. **Negative results with their mechanisms.**
    - Warp start fails (C1).
    - Geometry-transported noise is not a flicker fix (B5).
-   - Geometry features do not predict the per-frame step count: oracle k is a 3-vs-4 flip that
-     geometry does not explain (C2), indoors and outdoors (C2o).
+   - Geometry features do not predict the per-frame step count indoors or on slow outdoor motion: oracle
+     k is a 3-vs-4 flip that geometry does not explain (C2, C2o slow_forward).
+   - **Exception (conditional positive, C2o fast_turn):** on a fast outdoor turn, disocclusion and depth
+     edge density predict the step need (|rho| 0.53 to 0.63). It is a view-segment effect from one
+     trajectory and one seed, and needs replication. If it replicates, it becomes the paper's centre:
+     *when* geometry predicts denoising effort.
    - Cross-frame feature caching gains less than one seed floor (C4).
    - A G-buffer guided tiny decoder gains nothing over a fine-tuned one at 512² (C5).
 4. **Decoder and temporal stability.** A learned temporal decoder does not beat plain TAA after the
@@ -91,8 +95,8 @@ pack, and the model is evaluated outside its training domain.
 |---|---|---|---|
 | F1 | Pipeline diagram: rasterizer → G-buffer → FrameDiffuser closed loop → decoder (+ history) | none (drawn) | no |
 | F2 | The ruler failing: FREEZE and BLUR R distributions vs thresholds, per trajectory | `runs/kaggle/m2-oracle-*/runs/*/frames.csv` | partly: `docs/m2/rk_indoor.png` has the FREEZE and BLUR medians |
-| F3 | R_k box plots, k ∈ {1, 2, 3, 4, 6, 8}, indoor (+ outdoor) | same, plus `runs/kaggle/m2-oracle-ext-sf2/...` | yes (`docs/m2/rk_indoor.png`, `docs/m2/rk_outdoor.png`) |
-| F4 | Oracle-k histograms at 0.5×, and feature-vs-R_k3 Spearman with 95% CIs (forest plot) | `analysis.json` of the oracle runs | forest plot indoor yes (`docs/m2/forest_indoor.png`, static omitted: constant features); histograms no |
+| F3 | R_k box plots, k ∈ {1, 2, 3, 4, 6, 8}, indoor (+ outdoor) | same, plus `runs/kaggle/m2-oracle-ext-sf2/...` | yes (`docs/m2/rk_indoor.png`, `docs/m2/rk_outdoor.png` with slow_forward and fast_turn) |
+| F4 | Oracle-k histograms at 0.5×, and feature-vs-R_k3 Spearman with 95% CIs (forest plot) | `analysis.json` of the oracle runs | forest plots yes (`docs/m2/forest_indoor.png`, static omitted for constant features; `docs/m2/forest_outdoor.png`); histograms no |
 | T1 | Input sensitivity, indoor and outdoor, as a ratio to the seed difference | `runs/2026-11-12_073025_...`, `runs/2026-11-19_005728_...` | tables exist in `docs/GATES.md` and `docs/SESSION_LOG.md` |
 | F5 | Outdoor contact sheet | `runs/2026-11-12_043359_p0_downtownwest_bistro_ext_gate0` | yes (`docs/m2/ext_contact_6.jpg`) |
 | F6 | Warp start failure: contact sheet and LPIPS vs steps | Gate 3 runs | yes (`docs/gate3/gate3_contact.jpg`, `gate3_lpips_vs_steps.png`) |

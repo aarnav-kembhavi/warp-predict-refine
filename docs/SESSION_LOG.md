@@ -462,3 +462,50 @@ instruction is not to restart them without the human asking, so they are **not**
 
 Choice: run 3b on outdoor fast_turn on Kaggle. It needs no local memory and is not a restart of a stopped
 task. Its criterion is the one written at 01:36, unchanged. Outdoor static stays unmeasured.
+
+## Step 3b, outdoor fast_turn (15:35): judged against the criterion written at 01:36
+
+Run `runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn` (Kaggle T4, DowntownWest,
+149 frames; dataset `wpr-ext-ft-v1`, private, account 3).
+
+| | outdoor fast_turn |
+|---|---|
+| seed floor LPIPS, median (p10 to p90) | 0.103 (0.054 to 0.171) |
+| R_k2 median (p10 to p90); frac < 1 | 1.35 (0.78 to 1.76); 16% |
+| R_k3 median (p10 to p90); frac < 1 | 0.63 (0.39 to 0.83); 99% |
+| R_k4 median; frac < 1 | 0.34; 100% |
+| FREEZE passes 0.5x / 1x / 2x | 0% / 1% / 8% |
+| BLUR passes 0.5x / 1x / 2x | 0% / 3% / **11%** (2x invalid) |
+| oracle k at 0.5x | {2: 3, 3: 34, 4: 107, 6: 5}, mode 72%, not constant |
+| oracle k at 1x | {1: 3, 2: 21, 3: 124, 4: 1}, mode 83%, not constant |
+
+**Criterion: met. Three features reach |rho| >= 0.5 with a 95% block bootstrap CI excluding 0, at both valid
+thresholds and against R_k3.**
+- fraction valid: oracle 0.5x -0.54 [-0.66, -0.30]; 1x -0.51 [-0.67, -0.15]; R_k3 -0.63 [-0.77, -0.41].
+- fraction disoccluded: oracle 0.5x +0.56 [+0.34, +0.67]; 1x +0.55 [+0.18, +0.71]; R_k3 +0.62 [+0.38, +0.75].
+- depth edge density: oracle 0.5x +0.53 [+0.30, +0.65]; 1x +0.54 [+0.19, +0.71]; R_k3 +0.56 [+0.23, +0.71].
+
+Per the rule written beforehand, **outdoors reopens the original claim for this scene**: more disocclusion and
+more depth edges mean more steps are needed.
+
+Checks run after the result (post hoc; they do not change the verdict, they qualify it):
+- **Not a time trend.** Spearman of each feature with the frame index is 0.19 or less in absolute value; R_k3 vs
+  frame is -0.14.
+- **It is the step effect, not the seed floor.** Against the numerator (step_k3): disoccluded +0.50 [+0.20,
+  +0.75], depth edge density +0.49 [+0.17, +0.73], fraction valid -0.28 [-0.53, +0.05]. Against the denominator
+  (seed floor): every CI spans 0.
+- **Robust to block length.** The CIs exclude 0 for blocks of 10, 20, 30 and 50 frames
+  (`robustness_block_bootstrap.json` in the run dir).
+- **But it lives at slow timescales.** After removing a 21-frame running mean from both series, the correlations
+  vanish (|rho| <= 0.14, CIs span 0). The signal is *which part of the street the camera faces* (segments of
+  tens of frames), not frame-to-frame change. The effective sample is a handful of view segments, so this is
+  one trajectory's worth of evidence.
+- **Effect size.** The step need still varies by about one step: at 0.5x, 107 frames need 4, 34 need 3, 5 need
+  6. A controller can save at most one step on about a quarter of the frames relative to a fixed k = 4.
+
+Why only here: indoors and on outdoor slow_forward the disocclusion fraction is small and nearly constant, so
+nothing varies for it to predict. The fast outdoor turn sweeps open street (deep views, many depth edges), and
+that is where the step need moves with geometry.
+
+Replication needed before any claim (none run): a second seed of this trajectory, a second outdoor turning
+trajectory, and outdoor static (still unrendered; its features would be constant).
