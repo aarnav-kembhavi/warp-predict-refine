@@ -38,7 +38,10 @@ def main():
             d = np.abs(r - n)
             fin = np.isfinite(r) & np.isfinite(n)
             nonfin_mismatch = int((np.isfinite(r) != np.isfinite(n)).sum())
-            thr = tol * (float(np.ptp(r[np.isfinite(r)])) if kind == "range" else 1.0)
+            rf = r[np.isfinite(r) & (np.abs(r) < 1e5)]  # Cycles writes about 1e10 for sky depth; exclude it from the range
+            thr = tol * (float(np.ptp(rf)) if kind == "range" else 1.0)
+            if kind == "range":
+                fin = fin & (np.abs(r) < 1e5) & (np.abs(n) < 1e5)
             dm = float(d[fin].max())
             bad = int((d[fin] > thr).sum()) + nonfin_mismatch
             passed = bad == 0

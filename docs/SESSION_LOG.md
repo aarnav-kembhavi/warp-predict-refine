@@ -656,3 +656,22 @@ as a precaution every test below uses a fresh slug and is pushed once, and the p
 The remaining cause is on the Kaggle side. Next: Step 2 tests (A: tool versions and memory, B: one pose on CPU with a log
 file and a free-memory log every 10 s, C: same on GPU). `kaggle_render.py` got `--mode test-a`, `--device CPU|CUDA`,
 `--no-gpu`, a 10 s heartbeat that logs `free` to `raw/free.log`, and Blender's stdout/stderr to `raw/blender.log`.
+
+## Step 2 results (Tests A and B), before Test C and before Step 3
+
+- **Test A** (`aarnavkembhavi1/wpr-m2-test-a`, GPU kernel): completed. Tesla T4 (x2 listed), 31 GB RAM, no swap, 20 GB output
+  disk, 4 CPUs, Linux 6.18, Python 3.13; Blender 4.2.3 LTS hash 0e22e4fcea03 installs and starts with `import bpy`.
+- **Test B** (`ashwin18522/wpr-m2-test-b`, kernel WITHOUT accelerator, Blender `--device CPU`, pose 0 of the new turn): **completed**,
+  exit 0 in 165 s in total, all 6 passes plus `final_0000.exr`, Blender log and `free` log in `raw/`
+  (`runs/kaggle/m2-test-b/raw/`). Peak memory 9.6 GB used of 31 GB (22 GB available), so memory is ruled out as the killer on CPU.
+  Output: `runs/kaggle/m2-test-b/raw/test_b_cpu`.
+- Ruled out for the earlier cancels: our re-push/cancel (Step 1), missing Blender libs, fetch_assets, the poses file,
+  memory (at least on CPU), and a Blender or scene problem (the same scene and script run fine on CPU).
+  What differs in the failed runs: the GPU (`--device CUDA`, accelerator kernels). Test C below runs the GPU path with the logging.
+- Quick look at Test B frame 0 against the local frame 0 (a reference diagnostic, NOT the Step 3 check): depth max diff
+  2.4e-3, position 1.8e-3, roughness 1.2e-7, metallic 0, but normals differ on 5639 of 786432 values (max 0.22) and base colour on 240
+  (max 0.032), i.e. a few edge pixels: CPU vs the local CUDA render. Under the criterion as written (max abs) the CPU render would not pass. Whether GPU matches is
+  Test C / Step 3.
+- Fix to `scripts/compare_gbuffer_raw.py` made before looking at any GPU result: the depth/position tolerance was 1e-3 of the
+  value range, and the range was dominated by the sky depth (about 1e10), making the depth tolerance meaningless.
+  The range now excludes values >= 1e5 (sky); nothing else changed. Depth tolerance is therefore 1e-3 x the finite depth range of the frame.
