@@ -114,7 +114,19 @@ on one trajectory, so they are about one piece of evidence, not nine. Depth edge
 for a slow series of 149 frames (a 15 to 23% chance of |rho| >= 0.5 under the shift null). Fraction valid is the
 strongest feature on this test. This is why the replication needs a new trajectory and not more correlations.
 
-**Replication status (2026-11-20): not run (local render blocked by memory; Kaggle GPU kernels cancelled; Kaggle CPU render failed the render-consistency check against the local frames, so it was not used).** The preregistered replication (new outdoor turn, |rho| >= 0.4, same signs, block-bootstrap CI excluding 0 at oracle 0.5x) has no data: the render of the new trajectory was stopped twice by the memory guard (SESSION_LOG, Step 4.3). C2o on outdoor fast_turn stays "unreplicated".
+### Replication of outdoor fast_turn on a new turn (2026-11-20): FAILED
+
+Run `runs/kaggle/m2-oracle-ftb/runs/2026-11-19_205911_m2_oracle_bistro_ext_fast_turn_b`; preregistered rule in `docs/SESSION_LOG.md`.
+
+**Replication FAILED: on the new outdoor turn none of the three features reaches |rho| >= 0.4 against oracle k at 0.5x (|rho| 0.02 to 0.09), every interval includes 0, and fraction disoccluded has the wrong sign.**
+
+| feature (sign expected) | oracle k 0.5x (DECIDING): rho [95% CI, block 20] | oracle 1x (reported) | R_k3 (reported) |
+|---|---|---|---|
+| fraction disoccluded (+) | **-0.06** [-0.35, +0.20] | -0.37 [-0.59, +0.03] | -0.19 [-0.48, +0.18] |
+| depth edge density (+) | **+0.02** [-0.29, +0.27] | -0.20 [-0.47, +0.16] | -0.10 [-0.39, +0.25] |
+| fraction valid (-) | **-0.09** [-0.41, +0.21] | -0.48 [-0.63, -0.06] | -0.24 [-0.51, +0.18] |
+
+Limitations stated: the replication trajectory was rendered on Kaggle CPU (the original on a local RTX 3070 CUDA); on poses 0 to 60 the three features agree between the sources (Spearman 1.0000, max abs diff <= 5.7e-5) and FrameDiffuser output on poses 0 to 9 with the same seed and history differs by LPIPS 6e-6 (median 2.7e-4 of the seed floor), so the device does not matter. The new viewpoint is mostly sky (32 of 150 frames have no geometry) and the features barely move there (disocclusion at most 2%), so it did not exercise the features the way the original street did. C2o on outdoor fast_turn is now: **not replicated** (one trajectory positive, one failed replication; the original result stays reported with its post hoc qualifications).
 
 ## D. Decoder results (Step 4)
 

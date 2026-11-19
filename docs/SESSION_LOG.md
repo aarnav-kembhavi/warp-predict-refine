@@ -769,3 +769,33 @@ open ground, a different regime from the original (street with buildings). The v
 Next: private dataset `aakarshprabhu/wpr-ext-ftb-v1` (account 3; the CPU pack `bistro_exterior/fast_turn_b` and the first 10 frames of
 the local reference `bistro_exterior/fast_turn_b_local`); one GPU kernel on account 3 runs (1) the oracle, `oracle_v2.py configs/m2_oracle_bistro_ext.yaml
 --trajectory fast_turn_b`, identical protocol and seed, and (2) `m2_device_check.py lpips` on poses 0 to 9.
+
+## REPLICATION VERDICT (preregistered rule applied exactly): FAILED
+
+Run `runs/kaggle/m2-oracle-ftb/runs/2026-11-19_205911_m2_oracle_bistro_ext_fast_turn_b` (Kaggle T4, kernel `aakarshprabhu/wpr-m2-oracle-ftb`, `configs/m2_oracle_bistro_ext.yaml` unchanged, seed 0 / alt 1, new turn
+`fast_turn_b`, all 150 frames from Kaggle CPU Blender, 149 frames evaluated). Block bootstrap: Politis-White blocks 19 to 21 frames
+(`runs/2026-11-20_030434_m2_replication_prep_ci`, `scripts/m2_replication_stats.py ci`), 2000 resamples, seed 0.
+
+**Replication FAILED: on the new outdoor turn none of the three features reaches |rho| >= 0.4 against oracle k at 0.5x (|rho| 0.02 to 0.09), every interval includes 0, and fraction disoccluded has the wrong sign.**
+
+| feature (sign expected) | oracle k 0.5x (DECIDING): rho [95% CI, block 20] | oracle 1x (reported) | R_k3 (reported) |
+|---|---|---|---|
+| fraction disoccluded (+) | **-0.06** [-0.35, +0.20] | -0.37 [-0.59, +0.03] | -0.19 [-0.48, +0.18] |
+| depth edge density (+) | **+0.02** [-0.29, +0.27] | -0.20 [-0.47, +0.16] | -0.10 [-0.39, +0.25] |
+| fraction valid (-) | **-0.09** [-0.41, +0.21] | -0.48 [-0.63, -0.06] | -0.24 [-0.51, +0.18] |
+
+Pass rule (preregistered): same sign as the original (+, +, -), |rho| >= 0.4, CI excluding 0, for each of the three features at oracle 0.5x.
+Result: depth edge density has the right sign but rho +0.02; fraction valid has the right sign but rho -0.09; fraction disoccluded has the
+wrong sign (-0.06); all |rho| < 0.4 and all three CIs include 0. **Fail on every one of the three features.** (At oracle 1x, fraction
+valid -0.48 and fraction disoccluded -0.37 have CIs near or away from 0 but disoccluded has the wrong sign and 1x is reported only.)
+Validity of the ruler on this trajectory (unchanged rules): FREEZE passes 0.5x / 1x / 2x on 0% / 4.7% / 49.7% of frames and BLUR on 0% / 7.4% / 20.8%, so 0.5x and 1x are
+valid and 2x is invalid. Oracle k at 0.5x: {2: 8, 3: 51, 4: 81, 6: 9} (mode 54%, not constant); seed floor median 0.049; R_k3 median 0.61 (92% below 1), R_k2 1.32, R_k4 0.32.
+
+Context (not part of the verdict, stated as limitations): (a) the new viewpoint is a different regime from the original: 32 of 150 frames contain no geometry,
+and the features barely move (disocclusion 0 to 0.022, depth edges 0 to 0.015, against about 0.1 and 0.08 on the original), so a failure to replicate here
+is partly a failure of the new scene to exercise the features, and does not by itself show the original result was chance; (b) device: the original fast_turn was rendered
+on a local RTX 3070 (CUDA), the replication on Kaggle CPU. Device robustness check (poses 0 to 60 for features, 0 to 9 for outputs): the three features agree
+between the two sources with Spearman 1.0000 and max abs difference 3.8e-6, 3.8e-6, 5.7e-5; FrameDiffuser output with the same seed, history and noise differs between sources
+by LPIPS 6e-6 on average (ratio to the seed floor: median 2.7e-4, max 4.6e-4, floor mean 0.0196; kernel log, run dir `runs/kaggle/m2-oracle-ftb/runs/2026-11-19_213205_m2_device_check_lpips`, 9 frames).
+So the device does not matter for these measurements.
+Consequence by the human's rule: the outdoor fast_turn result is reported as a failed replication; the outline is the analysis paper.

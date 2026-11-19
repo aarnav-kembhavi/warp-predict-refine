@@ -1,8 +1,10 @@
 # MORNING_REPORT.md: measurement-v2 session, 2026-11-19
 
-**Replication of the outdoor fast_turn result: NOT RUN (third attempt). Local render: stopped twice by the memory guard. Kaggle GPU render: the kernel is cancelled with no error whenever Blender uses CUDA (three accounts; not caused by our code, not memory; CPU works). Kaggle CPU render: it failed the preregistered consistency check against the local frames (normals differ on 0.3% to 0.7% of values, max 0.22; base colour on 0.02% to 0.03%, max 0.049; geometry agrees to millimetres), so per the rule nothing more was rendered and the oracle was not run (SESSION_LOG, Step 3 result). The preregistered pass rule has been applied to no data. The result is unreplicated (neither passed nor failed), and the paper stays the analysis paper with the outdoor result flagged as a conditional, unreplicated positive.**
+**Replication FAILED: on the new outdoor turn none of the three features reaches |rho| >= 0.4 against oracle k at 0.5x (|rho| 0.02 to 0.09), every interval includes 0, and fraction disoccluded has the wrong sign.** The original outdoor fast_turn result is therefore reported as a failed replication, and the paper is the analysis paper.
 
-What did run: the block-bootstrap recomputation (block 21 from the autocorrelation; CIs widen by about 0.1 and still exclude 0 at 0.5x) and the chance count (123 correlations, 9 with |rho| >= 0.5, all on outdoor fast_turn, about 0.56 expected by a circular-shift null; the 9 are three collinear features on one trajectory). See `docs/CLAIMS.md`. The new trajectory was chosen before rendering (eye -34.46, 2.07, -51.52; forward 0.71, 0, -0.71; ray-cast overlap 0.000 with the existing turn) and 66 of its 150 frames are rendered. Blender needs about 5 to 6 GB, and Windows had only 5.7 GB free with WSL idle, so your rule (stop if Windows free < 4 GB) tripped twice, once with one process and once in chunks of 25. I did not relax it. To finish: free Windows memory (close the browser and other apps), then `START=<first missing pose> bash scripts/render_ext_fast_turn_b.sh` (details in SESSION_LOG, Step 4.3), then the Kaggle oracle. `.wslconfig` is `memory=24GB`, `autoMemoryReclaim=dropcache`, applied.
+How it was done (details in `docs/SESSION_LOG.md`, `docs/CLAIMS.md`): preregistered before any run (features, |rho| >= 0.4, same sign, block-bootstrap CI excluding 0, oracle 0.5x decides). New viewpoint eye (-34.46, 2.07, -51.52), forward (0.71, 0, -0.71), ray-cast overlap 0.000 with the original turn. Local rendering was abandoned (memory guard tripped twice); Kaggle GPU Blender is cancelled by Kaggle on all three accounts (known issue, not investigated), so all 150 frames were rendered on Kaggle CPU (3 accounts, all passes present). Device check: features agree with the local CUDA render (Spearman 1.0000, max abs diff <= 5.7e-5) and FrameDiffuser output differs by LPIPS 6e-6 (0.03% of the seed floor), so the device does not matter. The result table is in the SESSION_LOG verdict and CLAIMS.
+
+Weakness of the test, stated: the new viewpoint is mostly sky (32 of 150 frames have no geometry) and the features barely move (disocclusion at most 2% against about 10% on the original), so the new scene exercised the features far less than the original street. The failure is reported as such; it does not prove the original result was chance. Still not done: outdoor static (descriptive only), run after this verdict.
 
 Branch `exp/measurement-v2`, one commit per step. Nothing was pushed or made public, no gate was signed, and
 `main` was not touched. Full log: `docs/SESSION_LOG.md`. Every number is in `docs/CLAIMS.md` with its run
@@ -67,7 +69,7 @@ Post hoc checks on fast_turn:
 So the evidence is one trajectory, one seed and a handful of independent view segments, and the effect is
 about one step: at 0.5×, 107 frames need 4, 34 need 3 and 5 need 6.
 
-**Weak but real. It needs replication before it is a claim.**
+**Weak, and the replication on a new turn failed (see the first line). Report it as unreplicated.**
 
 ## 4. Temporal decoder vs TAA
 
@@ -111,16 +113,15 @@ four parts:
 - a same-history protocol with FREEZE and BLUR validity checks (the old 0.126 ruler passes a frozen frame);
 - a characterisation: base colour only, decorrelated noise needed;
 - negative results with mechanisms (warp start, noise transport, step-count prediction indoors and on slow outdoor motion, feature caching, guided decoding, temporal decoding);
-- **one conditional positive:** on a fast outdoor turn, disocclusion and depth edges predict the step need (|rho| 0.53 to 0.63). It is the original claim in a narrow regime and needs replication.
+- **one failed replication:** on one fast outdoor turn, disocclusion and depth edges predicted the step need (|rho| 0.53 to 0.63); the preregistered replication on a new turn failed (|rho| <= 0.09). Reported as unreplicated.
 - a decoder section where TAA wins.
 
 **Strength:** workshop or short paper (EG / EGSR short, a CVPR workshop, TMLR-style). It is not A*: there
 is no winning method, it uses one asset pack, and the model runs outside its training domain. The positive
 outdoor result rests on one trajectory and one seed.
 
-If a second seed and a second outdoor turn replicate it, the paper can be framed around *when* geometry
-predicts denoising effort: with large, varying disocclusion, not otherwise. That is a stronger story than a
-pure analysis paper, but still not A*.
+The replication failed, so the paper stays the analysis paper. A replication on a viewpoint that exercises large, varying disocclusion
+(a street view with buildings, not open sky) would be the only way to revive the "when geometry predicts effort" framing.
 
 ## 6. Missing course deliverables, by owner (`docs/COURSE_STATUS.md`)
 
@@ -136,20 +137,13 @@ pure analysis paper, but still not A*.
 
 ## 7. Decisions waiting for you
 
-1. **Exterior render, stopped a second time.** It was restarted at 09:45 with your go-ahead. Around 10:00
-   the harness stopped it again, along with the keep-alive and the page-cache loop, for low host memory.
-   - fast_turn finished rendering and was converted first, so 3b runs on it on Kaggle.
-   - static stopped part way (61 raw files).
-   Restart it again? If so, set `autoMemoryReclaim=dropcache` (item 2) first, because both stops came
-   from the WSL page cache during Blender.
-2. **`.wslconfig`:** add `autoMemoryReclaim=dropcache` under `[experimental]` to stop the page-cache
-   memory pressure. Not changed.
+1. **Exterior render / WSL:** local rendering is no longer needed for the replication (Kaggle CPU did it). `.wslconfig` is
+   `memory=24GB`, `swap=8GB`, `autoMemoryReclaim=dropcache` and applied. Local exterior static stays unrendered (static is rendered on Kaggle CPU instead).
+2. **Kaggle CUDA Blender:** kernels with Blender `--device CUDA` are cancelled on all three accounts (CPU works). Known issue, not investigated.
 3. **FABLE.md is empty on disk.** I did not empty it. It is not staged, and the full version is at commit
    `e0627d6`. Restore it (`git checkout FABLE.md`) or keep it as is?
-4. **Replicate the outdoor fast_turn result?** It is cheap on Kaggle (about 30 min per run):
-   - a second seed of the same trajectory (no render needed);
-   - a second outdoor turning trajectory (needs a render, so it depends on item 1).
-   This decides whether the paper is the analysis paper or "when geometry predicts step count".
-5. **The Kaggle datasets** `wpr-gdec-ckpt-v1` (private, accounts 1 and 2) were created this session. Keep
+4. **Replication of outdoor fast_turn:** failed (first line). Another try would need a viewpoint with real geometry in view; choose one before rendering and
+   preregister it the same way. Do you want that, or close the question?
+5. **The Kaggle datasets** `wpr-gdec-ckpt-v1` (private, accounts 1 and 2) and `wpr-ext-ftb-v1` (private, account 3) were created this session. Keep
    or delete them.
 6. Gates 0 and 3 are still unsigned.

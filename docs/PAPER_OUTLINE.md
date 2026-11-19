@@ -35,10 +35,11 @@ pack, and the model is evaluated outside its training domain.
    - Geometry-transported noise is not a flicker fix (B5).
    - Geometry features do not predict the per-frame step count indoors or on slow outdoor motion: oracle
      k is a 3-vs-4 flip that geometry does not explain (C2, C2o slow_forward).
-   - **Exception (conditional positive, C2o fast_turn):** on a fast outdoor turn, disocclusion and depth
-     edge density predict the step need (|rho| 0.53 to 0.63). It is a view-segment effect from one
-     trajectory and one seed, and needs replication (attempted 2026-11-20: the render of a new trajectory was blocked by the memory guard, nothing measured; status: not run). If it replicates, it becomes the paper's centre:
-     *when* geometry predicts denoising effort.
+   - **Failed replication (C2o fast_turn):** on one fast outdoor turn (original street view, local GPU render) disocclusion
+     and depth edge density predicted the step need (|rho| 0.53 to 0.63), a view-segment effect from one trajectory and one seed.
+     The preregistered replication on a new outdoor turn (Kaggle CPU render, device shown not to matter) failed on all three features
+     (|rho| <= 0.09 at oracle 0.5x, CIs include 0); that viewpoint was mostly sky and the features barely moved, so the test was weak,
+     but the result is reported as a failed replication, not a finding. The paper is the analysis paper (section 5b).
    - Cross-frame feature caching gains less than one seed floor (C4).
    - A G-buffer guided tiny decoder gains nothing over a fine-tuned one at 512² (C5).
 4. **Decoder and temporal stability.** A learned temporal decoder does not beat plain TAA after the
