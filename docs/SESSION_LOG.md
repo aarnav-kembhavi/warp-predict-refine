@@ -529,3 +529,10 @@ Written 2026-11-19 on the human's instruction, before step 1 below was computed 
 - Not run: a second seed of the existing fast_turn (it shares the street layout and cannot test generalisation).
 - A failure to meet the pass rule is reported as a failed replication, and the original result is then written up
   as unreplicated on a single trajectory.
+
+## Step 3 (replication): .wslconfig written, not yet applied
+
+`C:\Users\kembh\.wslconfig` (old file kept as `.wslconfig.bak-2026-11-19`): `memory` 20GB -> 27GB (host has
+31.8 GiB; 27 GB leaves about 4.8 GB for Windows), `processors=4` and `swap=8GB` unchanged, and
+`[experimental] autoMemoryReclaim=dropcache` added. Takes effect after `wsl --shutdown`, which the human runs.
+Waiting for the human's confirmation before any render (step 4).
