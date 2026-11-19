@@ -610,3 +610,12 @@ Pass = every pass on every one of the 5 frames. Fail = stop all rendering, repor
 sources, no oracle. Local frames are used only as this reference, never in the final trajectory.
 Account order for the parallel render, if the check passes: account 1 poses 0 to 49, account 2 poses 50 to 99,
 account 3 poses 100 to 149. Queue rule: a job queued over 45 minutes moves to a free account.
+
+### Consistency check attempt 1 (account 1): kernel cancelled, failure 1 of 2
+
+Log (`runs/kaggle/m2-render-chk/wpr-m2-render-chk.log`, overwritten by attempt 2): everything before Blender
+worked: Tesla T4, Blender 4.2.3 LTS **hash 0e22e4fcea03** (same as local), poses sha256 matches
+(3edb397d...), fetch_assets.py downloaded Bistro (0.89 GB, 642 files, FBX present). The kernel status became
+`CANCEL_ACKNOWLEDGED` 82 s in, as Blender started, with no Blender output and no error. Cause unknown (I did not cancel it;
+candidates: GPU quota of account 1, memory). Attempt 2 runs on account 2 with a heartbeat (memory and file count every
+30 s) and Blender's log written to a file.

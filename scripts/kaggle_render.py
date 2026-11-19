@@ -50,9 +50,19 @@ fbx = f"{R}/data/assets/bistro/extracted/Bistro_v5_2/BistroExterior.fbx"
 print("fbx exists", os.path.exists(fbx), flush=True)
 raw = f"/kaggle/working/raw/{OUT}"
 os.makedirs(raw, exist_ok=True)
-sh(f"{BL} --background --python scripts/blender_export_gbuffer.py -- --gltf {fbx} --material-fixup bistro "
-   f"--poses {poses} --out {raw} --final-samples 64 --final-first-only --device CUDA --start {START} --stop {STOP} 2>&1 "
-   f"| grep -E '^\[(info|warn)\]|Traceback|Error:' | grep -vE 'Not freed|has no Principled' | tail -40", cwd=R, env=env)
+cmd = (f"{BL} --background --python scripts/blender_export_gbuffer.py -- --gltf {fbx} --material-fixup bistro "
+       f"--poses {poses} --out {raw} --final-samples 64 --final-first-only --device CUDA --start {START} --stop {STOP}")
+logf = open("/kaggle/working/blender.log", "w")
+pr = subprocess.Popen(cmd, shell=True, cwd=R, env=env, stdout=logf, stderr=subprocess.STDOUT)
+while pr.poll() is None:
+    time.sleep(30)
+    n = len(os.listdir(raw))
+    mem = subprocess.run("free -m | awk '/^Mem/{print $3\" used MB, \"$7\" avail MB\"}'", shell=True, capture_output=True, text=True).stdout.strip()
+    print(f"[hb] {round(time.time() - t0)} s, {n} files, {mem}", flush=True)
+print("blender exit", pr.returncode, flush=True)
+txt = open("/kaggle/working/blender.log", errors="replace").read().splitlines()
+print("
+".join(l for l in txt if l.startswith(("[info]", "[warn]")) or "Error" in l or "Traceback" in l)[-4000:], flush=True)
 print("files:", len(os.listdir(raw)), "seconds", round(time.time() - t0), flush=True)
 shutil.copy(poses, f"/kaggle/working/raw/{OUT}_poses.json")
 shutil.rmtree(R, ignore_errors=True)
