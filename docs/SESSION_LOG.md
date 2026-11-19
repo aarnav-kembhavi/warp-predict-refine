@@ -413,3 +413,27 @@ The two k3_vae passes agree within 0.3% (rule: 5%), so this B0 replaces the slow
 first run the fine tuned TAESD path is 1.54x faster than k3_vae. Both are within-run ratios as required.
 Chaining them (about 3.6x B0 to the fastest path) crosses runs and is an estimate, not a claim. Note that
 k3_vae was 1011.8 ms in the first run and 950.4 / 953.0 ms here, so run 1 was about 6% slower overall.
+
+## 05:00 the human's answers (recorded verbatim in substance)
+
+1. Do not restart the render, keep-alive or page cache loop until the local latency run finishes; afterwards
+   restarting them is fine. The latency runs (`..._032344_m2_speed_fast_turn`, `..._041756_m2_speed_b0check_fast_turn`)
+   are finished, so the render is restarted after the open loop flicker run below (one local GPU job at a time).
+2. Before the decoder verdict: log flicker on the same validation frames for stock TAESD, fine tuned TAESD (no
+   G-buffer), the full VAE and full VAE + TAA at each blend weight, open loop and closed loop.
+3. State the Step 2 indoor verdict in CLAIMS.md and the morning report as one sentence (does step count matter
+   beyond seed noise?), with R_k for k = 2, 3, 4 per trajectory and whether oracle k is constant at 0.5x, 1x, 2x.
+   Feature correlations second.
+4. Decoder rule unchanged: the temporal decoder counts only if some lam sits clearly below the full VAE + TAA curve
+   (fidelity vs flicker, closed loop). Otherwise it is written up as not beating TAA, and fine tuned TAESD is the
+   speed result.
+
+## Item 2 run: criterion (written before the run, 05:05)
+
+`python scripts/decoder_flicker_openloop.py configs/x_gdec.yaml`, local RTX 3070, fp32 decoders as in training
+validation. Open loop = the stored k = 4 latent sequence of the held out fast_turn (seed 0) is fixed; every
+decoder decodes the same frames, with the same warp and metrics as the training validation. Validity check: the
+three temporal rows must reproduce the flicker stored in their `.gdec.json` within 2%; otherwise the script is
+wrong and its numbers are not used (two failures: logged and skipped). Closed loop rows already exist on the same
+frames for every decoder (`runs/kaggle/m2-dec-int/...` fast_turn, `runs/kaggle/m2-dec-ext/...`). The verdict
+rule is item 4, unchanged.
