@@ -641,3 +641,18 @@ reason). `scripts/compare_gbuffer_raw.py` (the comparison) is written and untest
 Suggested next tries for the human: (a) `--device CPU` on Kaggle (slower, but no CUDA), (b) a Kaggle kernel run with
 Blender's `-d` output to a file and `dmesg`/`free` printed first, (c) free Windows memory and finish the local render
 (66 of 150 poses on disk).
+
+## Kaggle only, retry budget reset (human's new instruction): Step 1, cause search
+
+Human's hypothesis: pushing a new version of a running kernel cancels it (shows as `CANCEL_ACKNOWLEDGED`).
+Read `scripts/kaggle_launch.py` (actions: push, status, fetch; `status` and `fetch` call `kaggle kernels status` and
+`kernels output` only) and `scripts/kaggle_render.py` (one `kernels push` per invocation); `grep -i cancel` over
+`scripts/*.py` finds nothing; no helper pushes or cancels. Timeline of the failed runs: account 1 slug
+`wpr-m2-render-chk`: pushed once (v1), then only polled with `status`; it was cancelled 82 s in. Account 2 same slug:
+v1 pushed (died of my syntax error, status ERROR), v2 pushed only after v1 had ended, then only polled; cancelled at Blender
+start. No stale polling or push process exists on this machine now (checked the process list). So **no re-push or cancel
+by our code overlaps a running kernel; the hypothesis is not supported for these two runs.** Nothing to fix there;
+as a precaution every test below uses a fresh slug and is pushed once, and the poll loops only call `status`.
+The remaining cause is on the Kaggle side. Next: Step 2 tests (A: tool versions and memory, B: one pose on CPU with a log
+file and a free-memory log every 10 s, C: same on GPU). `kaggle_render.py` got `--mode test-a`, `--device CPU|CUDA`,
+`--no-gpu`, a 10 s heartbeat that logs `free` to `raw/free.log`, and Blender's stdout/stderr to `raw/blender.log`.

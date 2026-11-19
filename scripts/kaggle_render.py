@@ -51,16 +51,20 @@ print("fbx exists", os.path.exists(fbx), flush=True)
 raw = f"/kaggle/working/raw/{OUT}"
 os.makedirs(raw, exist_ok=True)
 cmd = (f"{BL} --background --python scripts/blender_export_gbuffer.py -- --gltf {fbx} --material-fixup bistro "
-       f"--poses {poses} --out {raw} --final-samples 64 --final-first-only --device CUDA --start {START} --stop {STOP}")
-logf = open("/kaggle/working/blender.log", "w")
+       f"--poses {poses} --out {raw} --final-samples 64 --final-first-only --device __DEVICE__ --start {START} --stop {STOP}")
+os.makedirs("/kaggle/working/raw", exist_ok=True)
+sh("free -g; df -h /kaggle/working /tmp | cat; ulimit -a | head -20; nproc")
+logf = open("/kaggle/working/raw/blender.log", "w")
 pr = subprocess.Popen(cmd, shell=True, cwd=R, env=env, stdout=logf, stderr=subprocess.STDOUT)
 while pr.poll() is None:
-    time.sleep(30)
+    time.sleep(10)
     n = len(os.listdir(raw))
     mem = subprocess.run("free -m | awk '/^Mem/{print $3\" used MB, \"$7\" avail MB\"}'", shell=True, capture_output=True, text=True).stdout.strip()
-    print(f"[hb] {round(time.time() - t0)} s, {n} files, {mem}", flush=True)
+    line = f"[hb] {round(time.time() - t0)} s, {n} files, {mem}"
+    print(line, flush=True)
+    open("/kaggle/working/raw/free.log", "a").write(line + chr(10))
 print("blender exit", pr.returncode, flush=True)
-txt = open("/kaggle/working/blender.log", errors="replace").read().splitlines()
+txt = open("/kaggle/working/raw/blender.log", errors="replace").read().splitlines()
 print(chr(10).join(l for l in txt if l.startswith(("[info]", "[warn]")) or "Error" in l or "Traceback" in l)[-4000:], flush=True)
 print("files:", len(os.listdir(raw)), "seconds", round(time.time() - t0), flush=True)
 shutil.copy(poses, f"/kaggle/working/raw/{OUT}_poses.json")
@@ -69,29 +73,47 @@ shutil.rmtree("/tmp/bl", ignore_errors=True)
 '''
 
 
+KERNEL_A = r'''
+import subprocess
+def sh(c):
+    print("$", c, flush=True); subprocess.run(c, shell=True)
+sh("nvidia-smi; free -g; df -h /kaggle/working /tmp | cat; nproc; uname -a; python --version")
+sh("apt-get update -qq >/dev/null 2>&1; apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 libegl1 xz-utils >/dev/null 2>&1; echo apt done")
+sh("mkdir -p /tmp/bl && curl -sfL --retry 5 -o /tmp/bl/b.tar.xz __BLENDER_URL__ && tar -xf /tmp/bl/b.tar.xz -C /tmp/bl && echo extracted")
+sh("/tmp/bl/blender-4.2.3-linux-x64/blender --version | head -3; /tmp/bl/blender-4.2.3-linux-x64/blender -b --python-expr 'import bpy;print(bpy.app.version_string)' 2>&1 | tail -3")
+sh("free -g")
+'''
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("action", choices=["push"])
+    ap.add_argument("--mode", choices=["render", "test-a"], default="render")
+    ap.add_argument("--device", choices=["CPU", "CUDA"], default="CUDA")
+    ap.add_argument("--no-gpu", action="store_true", help="kernel without an accelerator")
     ap.add_argument("--account", type=int, required=True)
     ap.add_argument("--name", required=True)
-    ap.add_argument("--poses", required=True)
-    ap.add_argument("--scene-out", required=True)
-    ap.add_argument("--start", type=int, required=True)
-    ap.add_argument("--stop", type=int, required=True)
+    ap.add_argument("--poses")
+    ap.add_argument("--scene-out")
+    ap.add_argument("--start", type=int, default=0)
+    ap.add_argument("--stop", type=int, default=1)
     a = ap.parse_args()
     user, _ = KL.creds(a.account)
     slug = f"wpr-{a.name}".replace("_", "-").lower()
     d = KL.REPO / "data" / "kaggle" / "kernels" / f"{a.account}_{slug}"
     d.mkdir(parents=True, exist_ok=True)
-    raw = Path(a.poses).read_bytes()
-    poses_b64 = base64.b64encode(gzip.compress(raw)).decode()
-    script = (KERNEL.replace("__CODE__", KL.tarball()).replace("__POSES__", poses_b64)
-              .replace("__START__", str(a.start)).replace("__STOP__", str(a.stop)).replace("__OUT__", a.scene_out)
-              .replace("__BLENDER_URL__", BLENDER_URL))
+    if a.mode == "test-a":
+        script = KERNEL_A.replace("__BLENDER_URL__", BLENDER_URL)
+    else:
+        raw = Path(a.poses).read_bytes()
+        poses_b64 = base64.b64encode(gzip.compress(raw)).decode()
+        script = (KERNEL.replace("__CODE__", KL.tarball()).replace("__POSES__", poses_b64)
+                  .replace("__START__", str(a.start)).replace("__STOP__", str(a.stop)).replace("__OUT__", a.scene_out)
+                  .replace("__BLENDER_URL__", BLENDER_URL).replace("__DEVICE__", a.device))
     (d / "run.py").write_text(script, encoding="utf-8")
     (d / "kernel-metadata.json").write_text(json.dumps({
         "id": f"{user}/{slug}", "title": slug, "code_file": "run.py", "language": "python", "kernel_type": "script",
-        "is_private": True, "enable_gpu": True, "enable_internet": True, "machine_shape": "NvidiaTeslaT4",
+        "is_private": True, "enable_gpu": not a.no_gpu, "enable_internet": True, **({} if a.no_gpu else {"machine_shape": "NvidiaTeslaT4"}),
         "dataset_sources": [], "competition_sources": [], "kernel_sources": []}, indent=1))
     r = KL.kaggle(a.account, "kernels", "push", "-p", str(d))
     print((r.stdout + r.stderr).strip()[-2000:])
