@@ -834,3 +834,13 @@ Retry budget: 2 attempts per step; no push, main untouched, no gate signed.
 Outdoor static (descriptive): Kaggle CPU kernels `m2-render-st-0/1/2` (accounts 1/2/3) all COMPLETE; merged into `data/gbuffers/raw/bistro_exterior_static_cpu_150`:
 902 files, all 150 poses x 6 passes present, none zero-size; converted (depth_far 400, 150 frames, 150 checked, max rel err 4.1e-4). Private dataset `aarnavkembhavi1/wpr-ext-st-v1`;
 oracle kernel `aarnavkembhavi1/wpr-m2-oracle-st` (GPU, account 1) launched with `oracle_v2.py configs/m2_oracle_bistro_ext.yaml --trajectory static`.
+
+## FINAL attempt, candidate selection (before any candidate render)
+
+Scan (`scripts/blender_candidate_scan.py`, Kaggle CPU kernel `ashwin18522/wpr-m2-scan`, rule as preregistered, output `runs/kaggle/m2-scan/raw/scan.json`, copy `docs/m2/final_scan_picks.json`):
+60 street-level spots at least 25 m from the two previous eyes; 57 have <= 1 sky frame of 50; ranked by mean edge proxy. Picks, in order:
+- **C1: eye (57.5418, 1.9546, 32.4815), forward (-0.9239, 0.0, -0.3827)**, sky frames 0/50, edge proxy 0.454
+- C2: eye (9.5418, 2.0199, 16.4815), forward (0.9239, 0.0, 0.3827), sky 0/50, edge proxy 0.447
+- C3: eye (81.5417, 2.0706, 64.4815), forward (-0.7071, 0.0, -0.7071), sky 0/50, edge proxy 0.435
+Note: the proxy is coarse (16 x 16 rays, relative depth jumps) and its values (0.44 to 0.45) are not comparable with the pack's depth_edge_density; it only orders the spots. Validity is decided on rendered G-buffer statistics.
+Next: C1 poses via `make_poses.py --trajectory fast_turn`, render on Kaggle CPU 0-49 / 50-99 / 100-149, convert, `scripts/m2_validity.py`.
