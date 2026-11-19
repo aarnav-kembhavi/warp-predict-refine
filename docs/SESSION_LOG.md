@@ -738,3 +738,14 @@ fraction disoccluded, depth edge density, fraction valid; sign as in the origina
 Blender Cycles with `--device CUDA` on a Kaggle T4 kernel gets the kernel cancelled (`CANCEL_ACKNOWLEDGED`, no error text, a
 few seconds into rendering) on all three Kaggle accounts, while the same scene, script and pose with `--device CPU` completes
 (Tests B and C, `runs/kaggle/m2-test-b`, `runs/kaggle/m2-test-c`). Cause not investigated, by instruction. Use CPU kernels for Blender on Kaggle.
+
+Note on the robustness window: the local frames of the new turn are poses 0 to 61 and 76 to 79 (the second local attempt rendered a few
+frames of the next chunk before the guard stopped it), not 0 to 64 as assumed. Ignoring the last frame of each local run, the
+robustness check uses **poses 0 to 60** (61 frames) instead of 0 to 64. Local reference pack: `data/seq/bistro_ext_localref/fast_turn_b_local`.
+
+Observation on the new trajectory, from the local reference frames 0 to 60 (before the Kaggle frames are in): **16 of the 61 frames contain no
+geometry at all** (all sky: no pixel has a depth hit; for example frames 20 to 22), and frame 0 has only 19% hit pixels. The new viewpoint
+(eye -34.46, 2.07, -51.52) looks over open ground and sky for much of the turn. `scripts/export_sequence_pack.py` crashed on such a frame
+(zero-size array in its unprojection check); fixed to skip the check for frames without hits (the check only, no change to
+exported data; `frames_checked` is now recorded). The viewpoint is the preregistered one and is not changed; the oracle will show
+how the features behave on frames without geometry. Expect many frames with frac_valid/disocclusion at their degenerate values.
