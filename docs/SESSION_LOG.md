@@ -806,3 +806,27 @@ Same method as the new turn: Kaggle CPU kernels (no accelerator), poses file `da
 split 0-49 / 50-99 / 100-149 over accounts 1 / 2 / 3, then merge, verify, convert (depth_far 400), oracle on one GPU kernel. It does not
 change the verdict above. Expectation stated in advance: all features are constant (the camera does not move), so no feature correlation is defined and the
 result is the oracle k distribution and R_k only.
+
+## FINAL replication attempt: PREREGISTRATION (written before any candidate render; fixed)
+
+Human's decision: one final attempt; the question closes whatever the result. **The failed replication (fast_turn_b) stays in CLAIMS.md and the paper
+regardless of this outcome.** Outdoor static (running) is unaffected.
+
+**Validity of a candidate viewpoint** (decided on its rendered G-buffers only, no diffusion, no oracle, same length 150, resolution 512, turn rate 3 deg/frame as the original fast_turn):
+- (a) at most 5 of 150 frames are all-sky (frames with no pixel hit);
+- (b) max fraction disoccluded (over frames 1 to 149, `references.frame_features`, the warp of the oracle) >= 0.06;
+- (c) the standard deviation (population, frames 1 to 149) of fraction disoccluded >= 0.5 x that of the original fast_turn.
+  Numbers from the original run `runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn`: fraction disoccluded mean 0.0647, std 0.0351, max 0.1084,
+  0 frames with no hit pixels. So (c) means std >= 0.01755. (For reference, fast_turn_b: mean 0.0046, std 0.0058, max 0.0218, 34 frames with frac_valid = 0 (32 all-sky).)
+
+**Candidate generation** (geometry only; a Kaggle CPU ray-cast scan, `scripts/blender_candidate_scan.py`, no rendering, no diffusion):
+street-level spots of BistroExterior on an 8 m grid (same street-level filter as `blender_pick_views.py`: upward ground normal, open sky, within 1.5 m of the 5th percentile ground height; eye 1.7 m above ground),
+at least 25 m from the original eye (-18.46, 2.07, 4.48), from the fast_turn_b eye (-34.46, 2.07, -51.52) and from each other; forward = the longest free direction of 16 (as pick_views). For each spot the 150-frame
+fast_turn is simulated with a 16 x 16 ray grid on every 3rd frame (50 frames): a frame is "sky" if no ray hits; a depth edge proxy is the fraction of adjacent ray pairs with |d1-d2| > 0.05 min(d1,d2).
+Keep spots with at most 1 sky frame of 50, rank by mean edge proxy (descending), take the top spots greedily with the 25 m spacing: candidates C1, C2, C3 in that order.
+The scan is only a way to choose where to render; validity is decided by the rendered G-buffer numbers above.
+
+**Procedure:** render C1 (Kaggle CPU, 3 accounts, 0-49 / 50-99 / 100-149), convert, compute (a), (b), (c) (`scripts/m2_validity.py`, G-buffers only). If C1 is valid, run the oracle on it
+(identical protocol and seed, `configs/m2_oracle_bistro_ext.yaml`) and stop. If not, C2, then C3. **If none of the three is valid, stop: the scene cannot provide a valid test, and the criteria are not relaxed.**
+**Pass rule, features (fraction disoccluded, depth edge density, fraction valid), block rule (Politis-White, max of feature and target, 2000 resamples, seed 0) and deciding column (oracle k at 0.5x): unchanged from the existing preregistration** (same sign as the original, |rho| >= 0.4, CI excluding 0, all three features).
+Retry budget: 2 attempts per step; no push, main untouched, no gate signed.
