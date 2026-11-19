@@ -684,3 +684,32 @@ no Blender output, no files and no error. Identical to the two earlier failures,
 **Finding: the GPU path (Blender Cycles `--device CUDA` on the Kaggle T4 kernel) kills the kernel; the CPU path
 (Test B, same scene, script and pose) completes.** I cannot say why (no error is reported); ruled out: our re-push or cancel,
 memory, Blender libs, assets, poses, account. Use the CPU device on Kaggle from here on.
+
+## Step 3 result: consistency check FAILED under the criterion as written; Steps 4 to 6 not run
+
+Kernel `aarnavkembhavi1/wpr-m2-render-chk-cpu` (account 1, CPU, poses 0 to 4 of the new turn, 31 files fetched),
+compared with the local CUDA frames 0 to 4 by `scripts/compare_gbuffer_raw.py` (output
+`runs/kaggle/m2-render-chk-cpu/compare_0_4.json`). Criterion from the log (written before the fetch; the only change was the
+sky-depth range fix, logged before any GPU or Step 3 result):
+
+| pass | frames 0 to 4 | verdict |
+|---|---|---|
+| depth | max abs 2.0e-3 to 6.0e-3 (tolerance about 5.5e-2), 0 pixels over | pass |
+| position | max abs 1.8e-3 to 8.7e-3 (tolerance 0.119), 0 over | pass |
+| roughness | max abs 1.2e-7, 0 over | pass |
+| metallic | max abs 0, 0 over | pass |
+| **normal** | max abs 0.067 to 0.218; 2202 to 5639 of 786432 values over 1e-3 (0.3% to 0.7%) | **FAIL** |
+| **basecolor** | max abs 0.028 to 0.049; 141 to 240 of 786432 values over 1/255 (0.02% to 0.03%) | **FAIL** |
+
+Character of the differences (frames 0 and 3, light diagnostic, not part of the criterion): the failing normal values are mostly
+tiny (median difference 0.001 to 0.002, just above the 1e-3 tolerance) with a tail up to 0.2; only 5% to 6% of them sit within 1 px of a depth edge
+(edges are about 1% of the image), so it is not mainly silhouette noise; the failing basecolor values have median difference 0.006 to
+0.007 (tolerance 0.0039), 10% to 28% of them near depth edges. Geometry (depth, position) agrees to millimetres. The renders differ in
+device (Kaggle CPU vs local RTX 3070 CUDA; the GPU path cannot run on Kaggle, Test C), with the same Blender build, scene, poses and script.
+
+**Per the rule: stop, report, do not mix sources, do not continue.** Not run: the full Kaggle render (Step 4), the oracle on the
+new trajectory (Step 5), outdoor static (Step 6). No threshold was loosened after seeing the numbers. Replication: **NOT RUN**.
+Decision for the human: whether a looser tolerance is acceptable (for example normals 1e-2 and base colour 2/255 would still fail
+on the tails: max 0.22 and 0.049), or whether an all-CPU trajectory (every frame from Kaggle CPU, no local frames) is acceptable as
+one source, in which case the check against the local frames only measures a device difference and is not needed. Choosing
+that myself would change the rule after the result, so I did not. Retry budget used: Step 2 and Step 3 once each.
