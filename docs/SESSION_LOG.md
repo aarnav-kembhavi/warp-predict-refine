@@ -452,3 +452,13 @@ entry: slow_forward is constant at 0.5x (91%, so >= 90%); the kill criterion is 
 `scripts/render_ext_pack.sh` skips the finished slow_forward and renders fast_turn and static. Plan: when it
 finishes, upload a new version of `wpr-ext-pack-v1` and run 3b on outdoor fast_turn and static on Kaggle,
 using the 01:36 criterion unchanged.
+
+## 10:xx render, keep-alive and page cache loop stopped again by the harness (low host memory)
+
+Claude Code stopped all three background tasks while the system was critically low on memory. Its
+instruction is not to restart them without the human asking, so they are **not** restarted. State:
+- exterior fast_turn is rendered and converted (`data/seq/bistro_exterior/fast_turn/meta.json` exists);
+- exterior static stopped part way (raw directory with 61 files, no `meta.json`).
+
+Choice: run 3b on outdoor fast_turn on Kaggle. It needs no local memory and is not a restart of a stopped
+task. Its criterion is the one written at 01:36, unchanged. Outdoor static stays unmeasured.

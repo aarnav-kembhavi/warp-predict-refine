@@ -11,7 +11,7 @@ directory. (The previous morning report, of 2026-11-12, is in git history at `56
 | 1 Protocol | Done. `src/wpr/eval/references.py`, `docs/EVAL_PROTOCOL.md`, 4 unit tests. |
 | 2 Indoor oracle (Bistro interior, 3 × 150 frames) | Done (Kaggle T4). |
 | 3a Outdoor Gate 0 | Done, passes (`runs/2026-11-19_005728_m2_input_sensitivity_bistro_ext`, `docs/m2/ext_contact_6.jpg`). |
-| 3b Outdoor oracle | **Partial:** slow_forward only. The exterior render was stopped at 01:38 by the harness for low host memory. It was restarted at 09:45 with your go-ahead, after the latency runs; fast_turn and static are rendering. The first Kaggle attempt failed on a launcher bug (no DowntownWest weights); it was fixed and the rerun succeeded. |
+| 3b Outdoor oracle | **Partial:** slow_forward only. The exterior render was stopped at 01:38 by the harness for low host memory. It was restarted at 09:45 with your go-ahead and stopped again for low memory. fast_turn finished rendering and runs on Kaggle; static did not finish. The first Kaggle attempt failed on a launcher bug (no DowntownWest weights); it was fixed and the rerun succeeded. |
 | 3c Indoor vs outdoor | Done (SESSION_LOG). |
 | 4a/4b Decoders + TAA, lam sweep | Done (Kaggle T4 training and evaluation). Indoor held-out fast_turn plus the outdoor hold-out. |
 | 4c Fidelity vs flicker | Done: `docs/m2/dec_indoor_fast_turn.png`, `docs/m2/dec_outdoor_slow_forward.png`. |
@@ -110,9 +110,12 @@ has one trajectory.
 
 ## 7. Decisions waiting for you
 
-1. ~~Restart the exterior render?~~ **Resolved:** you allowed it after the latency runs. The render,
-   keep-alive and page-cache loop were restarted at 09:45. 3b on outdoor fast_turn and static follows
-   when the render finishes.
+1. **Exterior render, stopped a second time.** It was restarted at 09:45 with your go-ahead. Around 10:00
+   the harness stopped it again, along with the keep-alive and the page-cache loop, for low host memory.
+   - fast_turn finished rendering and was converted first, so 3b runs on it on Kaggle.
+   - static stopped part way (61 raw files).
+   Restart it again? If so, set `autoMemoryReclaim=dropcache` (item 2) first, because both stops came
+   from the WSL page cache during Blender.
 2. **`.wslconfig`:** add `autoMemoryReclaim=dropcache` under `[experimental]` to stop the page-cache
    memory pressure. Not changed.
 3. **FABLE.md is empty on disk.** I did not empty it. It is not staged, and the full version is at commit
