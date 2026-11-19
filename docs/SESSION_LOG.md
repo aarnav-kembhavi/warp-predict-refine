@@ -844,3 +844,14 @@ Scan (`scripts/blender_candidate_scan.py`, Kaggle CPU kernel `ashwin18522/wpr-m2
 - C3: eye (81.5417, 2.0706, 64.4815), forward (-0.7071, 0.0, -0.7071), sky 0/50, edge proxy 0.435
 Note: the proxy is coarse (16 x 16 rays, relative depth jumps) and its values (0.44 to 0.45) are not comparable with the pack's depth_edge_density; it only orders the spots. Validity is decided on rendered G-buffer statistics.
 Next: C1 poses via `make_poses.py --trajectory fast_turn`, render on Kaggle CPU 0-49 / 50-99 / 100-149, convert, `scripts/m2_validity.py`.
+
+## FINAL attempt: C1 rendered, validity decided (G-buffers only; no diffusion, no oracle run yet)
+
+C1 eye (57.5418, 1.9546, 32.4815), forward (-0.9239, 0.0, -0.3827), `fast_turn` 150 frames, 512, 3 deg/frame; Kaggle CPU kernels `m2-render-c1-0/1/2`
+(accounts 1/2/3), merged into `data/gbuffers/raw/bistro_exterior_fast_turn_c1_cpu_150`: 902 files, all 150 poses x 6 passes, none missing or zero size; pack `data/seq/bistro_exterior_c1/fast_turn_c1`
+(unprojection check max rel err 7.0e-3 on one frame, p99.9 3.3e-5). Validity (`scripts/m2_validity.py`, run `runs/2026-11-20_044013_m2_validity`):
+- (a) all-sky frames: **0** of 150 (limit 5): pass
+- (b) max fraction disoccluded: **0.1618** (needs >= 0.06): pass
+- (c) std of fraction disoccluded: **0.0348** (needs >= 0.01755; original 0.0351): pass
+(for the record: mean disocclusion 0.0601, depth edge density mean 0.0457, fraction valid mean 0.611; the original had 0.0647, 0.0566, 0.695.)
+**C1 is a VALID test.** C2 and C3 are not rendered. Next: oracle on C1, identical protocol and seed, then the preregistered pass rule.
