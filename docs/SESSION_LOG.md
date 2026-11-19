@@ -855,3 +855,29 @@ C1 eye (57.5418, 1.9546, 32.4815), forward (-0.9239, 0.0, -0.3827), `fast_turn` 
 - (c) std of fraction disoccluded: **0.0348** (needs >= 0.01755; original 0.0351): pass
 (for the record: mean disocclusion 0.0601, depth edge density mean 0.0457, fraction valid mean 0.611; the original had 0.0647, 0.0566, 0.695.)
 **C1 is a VALID test.** C2 and C3 are not rendered. Next: oracle on C1, identical protocol and seed, then the preregistered pass rule.
+
+## FINAL REPLICATION VERDICT (preregistered rule, applied exactly): FAILED
+
+Run `runs/kaggle/m2-oracle-c1/runs/2026-11-19_231624_m2_oracle_bistro_ext_fast_turn_c1` (kernel `aakarshprabhu/wpr-m2-oracle-c1`, `configs/m2_oracle_bistro_ext.yaml`, seed 0 / alt 1, C1 = a valid test by the preregistered G-buffer criteria,
+all 150 frames Kaggle CPU, 149 evaluated). Block bootstrap Politis-White blocks 18 to 20 (`runs/2026-11-20_052214_m2_replication_prep_ci`).
+
+**Final replication FAILED: on the valid new turn C1, none of the three features reaches |rho| >= 0.4 against oracle k at 0.5x (disoccluded +0.21, depth edges +0.16, fraction valid -0.33), the signs agree with the original, and two of the three intervals include 0.**
+
+| feature (expected sign) | oracle k 0.5x (DECIDING): rho [95% CI, block 18-20] | oracle 1x (reported) | R_k3 (reported) |
+|---|---|---|---|
+| fraction disoccluded (+) | **+0.21** [-0.05, +0.47] | +0.20 [-0.04, +0.41] | +0.33 [+0.06, +0.57] |
+| depth edge density (+) | **+0.16** [-0.15, +0.45] | +0.16 [-0.10, +0.40] | +0.24 [-0.10, +0.53] |
+| fraction valid (-) | **-0.33** [-0.46, -0.02] | -0.28 [-0.38, -0.04] | -0.52 [-0.64, -0.17] |
+
+Rule: same sign as the original, |rho| >= 0.4 and the CI excluding 0 for each of the three features at oracle 0.5x. Signs agree for all three; |rho| is below 0.4 for all three (0.21, 0.16, 0.33);
+fraction disoccluded and depth edge density also have CIs including 0; fraction valid's CI excludes 0 but |rho| 0.33 < 0.4. **Fail.** Ruler validity on C1: FREEZE 0% / 0% / 10.1% and BLUR 0% / 0% / 1.3% at 0.5x / 1x / 2x
+(2x is invalid, 10.1% > 10%); oracle k at 0.5x {3: 19, 4: 120, 6: 10}; seed floor median 0.073; R_k3 median 0.66.
+All three outdoor turns side by side are in `docs/CLAIMS.md`.
+
+**QUESTION CLOSED.** By the human's instruction the replication question closes with this result. Final standing: the outdoor fast_turn geometry result was positive on one turn (original, local GPU render),
+not replicated on a weak-test turn (fast_turn_b, mostly sky) and not replicated on a valid new turn (C1; same signs, |rho| 0.16 to 0.33). The paper is the analysis paper; no further replication is planned.
+
+### Outdoor static (descriptive only)
+Run `runs/kaggle/m2-oracle-st/runs/2026-11-19_222356_m2_oracle_bistro_ext_static` (static camera at the original eye, all frames Kaggle CPU). Seed floor median 0.052; R_k2 median 1.79, R_k3 0.56, R_k4 0.25; oracle k at 0.5x {2: 9, 3: 50, 4: 89, 6: 1}, 1x {2: 27, 3: 118, 4: 4}.
+**The ruler is invalid at every threshold on static**: FREEZE passes 15% / 65% / 93% of frames at 0.5x / 1x / 2x (a frozen frame is within the seed floor of the new output when nothing moves), BLUR 0% / 0% / 2%.
+So the oracle k distribution on static is reported but not interpreted; feature correlations are not meaningful with a fixed camera. Does not affect the verdict.

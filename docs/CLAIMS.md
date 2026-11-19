@@ -77,7 +77,7 @@ vary, it is a one-step flip (3 vs 4 at 0.5×; 2 vs 3 at 1× and 2×).
 |---|---|---|---|---|
 | C1 | Warp start (begin denoising from the reprojected previous frame) beats from-noise sampling at equal steps. | Gate 3 provisional: `runs/2026-11-12_043738_gate3_bistro_int_slow_forward`, `..._051825_..._fast_turn`, `..._055924_..._static`. B2/B1 LPIPS ratio at N = 4 is 5.6 / 10.2 / 3.7, artefacts on all trajectories. Not fixed by tone matching (LPIPS stays 0.28, `scripts/x_tone_check.py` on `runs/2026-11-16_201814_...`). | **fails** | strong (149 frames × 3, large effect) |
 | C2 | Geometry features predict the per-frame step count (oracle k). | Same-history oracle, indoor (Step 2). Oracle k at 0.5× (the only threshold valid on all three) is a 3-vs-4 flip: mode 91% / 87% / 78%. No feature reaches \|rho\| ≥ 0.5 with a 95% block-bootstrap CI excluding 0. Largest: fast_turn fraction valid vs R_k3, +0.44 [+0.15, +0.68]. Static has constant features, so all of its variation is model randomness. | **fails indoors** | strong (pre-registered bar, 3 × 149 frames, bootstrap CIs) |
-| C2o | The same claim outdoors. | **slow_forward** (`runs/kaggle/m2-oracle-ext-sf2/runs/2026-11-18_214802_m2_oracle_bistro_ext_slow_forward`): only 0.5× is valid; oracle k {2: 10, 3: 48, 4: 89, 6: 2}; best feature +0.24 [+0.10, +0.43], so it fails. **fast_turn** (`runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn`): 0.5× and 1× are valid; three features meet the pre-registered bar, against oracle k at 0.5× and against R_k3. Fraction disoccluded +0.56 [+0.34, +0.67] and +0.62 [+0.38, +0.75]; depth edge density +0.53 [+0.30, +0.65] and +0.56 [+0.23, +0.71]; fraction valid −0.54 [−0.66, −0.30] and −0.63 [−0.77, −0.41]. Post hoc checks: the effect is in the step effect, not the seed floor; it is robust to bootstrap blocks of 10 to 50; there is no time trend; but it vanishes after removing a 21-frame running mean, so it is a view-segment effect. `docs/m2/forest_outdoor.png` | **holds on outdoor fast_turn only** (reopened by the 01:36 rule); fails on outdoor slow_forward | weak to moderate: one trajectory, one seed, a few independent view segments, CI lower bounds about 0.3; needs replication (second seed, a second outdoor turn) |
+| C2o | The same claim outdoors. | **slow_forward** (`runs/kaggle/m2-oracle-ext-sf2/runs/2026-11-18_214802_m2_oracle_bistro_ext_slow_forward`): only 0.5× is valid; oracle k {2: 10, 3: 48, 4: 89, 6: 2}; best feature +0.24 [+0.10, +0.43], so it fails. **fast_turn** (`runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn`): 0.5× and 1× are valid; three features meet the pre-registered bar, against oracle k at 0.5× and against R_k3. Fraction disoccluded +0.56 [+0.34, +0.67] and +0.62 [+0.38, +0.75]; depth edge density +0.53 [+0.30, +0.65] and +0.56 [+0.23, +0.71]; fraction valid −0.54 [−0.66, −0.30] and −0.63 [−0.77, −0.41]. Post hoc checks: the effect is in the step effect, not the seed floor; it is robust to bootstrap blocks of 10 to 50; there is no time trend; but it vanishes after removing a 21-frame running mean, so it is a view-segment effect. `docs/m2/forest_outdoor.png` | **holds on the original outdoor fast_turn only; not replicated on two new turns (final)**; fails on outdoor slow_forward | weak to moderate: one trajectory, one seed, a few independent view segments, CI lower bounds about 0.3; needs replication (second seed, a second outdoor turn) |
 | C3 | Few steps from noise are indistinguishable from 10 steps. Indoors R_k3 < 1 on 100% / 100% / 94% of frames (median 0.60 / 0.62 / 0.62) and R_k2 > 1 on most frames (median 1.42 / 1.39 / 1.98). | the three `runs/kaggle/m2-oracle-*` dirs | holds | strong. Prior art: this is the known "few steps suffice" result (AlayaRenderer-Flash, RenderFlow train for it) |
 | C4 | Cross-frame warped feature caching (DeepCache-style shallow pass) gives no useful gain. On fast_turn (3070) k4 XFXF is 0.050 at 546 ms vs k3 0.054 at 546 ms. On slow_forward and static (T4) k4 XFXF / FXXF are 0.054 / 0.122 at about 760 ms vs k3 0.076 / 0.136 at 790 ms: slightly better than k3 on both axes, but all differences are below the same-history seed floor, and no variant beats k4. | `runs/2026-11-16_204206_x_lab_xframe2_fast_turn`, `runs/kaggle/lab-xframe/runs/*`, `runs/kaggle/lab-cache/runs/*` | **fails as a contribution** (a gain under 1 seed floor, old ruler) | weak to moderate (old ruler, 50 frames) |
 | C5 | A G-buffer guided tiny decoder beats a fine-tuned tiny decoder at 512². The guided decoder reaches val LPIPS 0.0455 vs 0.0431 for the no-G-buffer control (vs the full VAE on the same latent, fast_turn held out). Stock TAESD is 0.0580. | `data/gdec/gdec.pt.json`, control log in `FABLE.md` at commit `e0627d6`; finished control this session: `runs/kaggle/m2-gdec-nog-t025/runs/gdec/gdec_nog.gdec.json` (0.0442) | **fails** (the G-buffer adds nothing) | moderate (open loop, 30 validation frames, one room) |
@@ -127,6 +127,38 @@ Run `runs/kaggle/m2-oracle-ftb/runs/2026-11-19_205911_m2_oracle_bistro_ext_fast_
 | fraction valid (-) | **-0.09** [-0.41, +0.21] | -0.48 [-0.63, -0.06] | -0.24 [-0.51, +0.18] |
 
 Limitations stated: the replication trajectory was rendered on Kaggle CPU (the original on a local RTX 3070 CUDA); on poses 0 to 60 the three features agree between the sources (Spearman 1.0000, max abs diff <= 5.7e-5) and FrameDiffuser output on poses 0 to 9 with the same seed and history differs by LPIPS 6e-6 (median 2.7e-4 of the seed floor), so the device does not matter. The new viewpoint is mostly sky (32 of 150 frames have no geometry) and the features barely move there (disocclusion at most 2%), so it did not exercise the features the way the original street did. C2o on outdoor fast_turn is now: **not replicated** (one trajectory positive, one failed replication; the original result stays reported with its post hoc qualifications).
+
+### Final replication (2026-11-20): all three outdoor turns side by side
+
+**Final replication FAILED: on the valid new turn C1, none of the three features reaches |rho| >= 0.4 against oracle k at 0.5x (disoccluded +0.21, depth edges +0.16, fraction valid -0.33), the signs agree with the original, and two of the three intervals include 0.**
+
+| feature (expected sign) | oracle k 0.5x (DECIDING): rho [95% CI, block 18-20] | oracle 1x (reported) | R_k3 (reported) |
+|---|---|---|---|
+| fraction disoccluded (+) | **+0.21** [-0.05, +0.47] | +0.20 [-0.04, +0.41] | +0.33 [+0.06, +0.57] |
+| depth edge density (+) | **+0.16** [-0.15, +0.45] | +0.16 [-0.10, +0.40] | +0.24 [-0.10, +0.53] |
+| fraction valid (-) | **-0.33** [-0.46, -0.02] | -0.28 [-0.38, -0.04] | -0.52 [-0.64, -0.17] |
+
+Validity criteria, preregistered before any candidate render (`docs/SESSION_LOG.md`): at most 5 all-sky frames, max fraction disoccluded >= 0.06, std >= half the original's (0.01755). Candidate C1 was chosen by a geometry-only scan and was the first candidate (C2 and C3 not rendered).
+
+| | original fast_turn (positive) | fast_turn_b (failed, weak test) | C1 (final, valid test, failed) |
+|---|---|---|---|
+| run | `runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn` | `runs/kaggle/m2-oracle-ftb/runs/2026-11-19_205911_m2_oracle_bistro_ext_fast_turn_b` | `runs/kaggle/m2-oracle-c1/runs/2026-11-19_231624_m2_oracle_bistro_ext_fast_turn_c1` |
+| render | local RTX 3070 CUDA | Kaggle CPU | Kaggle CPU |
+| eye / forward | (-18.46, 2.07, 4.48) / (0.92, 0, 0.38) | (-34.46, 2.07, -51.52) / (0.71, 0, -0.71) | (57.54, 1.95, 32.48) / (-0.92, 0, -0.38) |
+| all-sky frames of 150 (valid: <= 5) | 0 | 32 | 0 |
+| fraction disoccluded: max (valid: >= 0.06) | 0.108 | 0.022 | 0.162 |
+| fraction disoccluded: std (valid: >= 0.01755) | 0.035 | 0.006 | 0.035 |
+| valid test? | yes | **no** | **yes** |
+| oracle k at 0.5x histogram | {2: 3, 3: 34, 4: 107, 6: 5} | {2: 8, 3: 51, 4: 81, 6: 9} | {3: 19, 4: 120, 6: 10} |
+| disoccluded vs oracle 0.5x (rho [CI]) | +0.56 [+0.25, +0.65] | -0.06 [-0.35, +0.20] | +0.21 [-0.05, +0.47] |
+| depth edge density vs oracle 0.5x | +0.53 [+0.19, +0.64] | +0.02 [-0.29, +0.27] | +0.16 [-0.15, +0.45] |
+| fraction valid vs oracle 0.5x | -0.54 [-0.66, -0.26] | -0.09 [-0.41, +0.21] | -0.33 [-0.46, -0.02] |
+| disoccluded vs R_k3 (reported) | +0.62 [+0.34, +0.75] | -0.19 [-0.48, +0.18] | +0.33 [+0.06, +0.57] |
+| preregistered pass rule | (the original) | fail | **fail** |
+CIs: moving block bootstrap with Politis-White blocks (original: 21 frames; fast_turn_b: 19-21; C1: 18-20), 2000 resamples. Reading: the effect is positive in sign on both valid turns but shrinks from |rho| ~0.55 to ~0.2-0.33 on the new valid turn,
+below the 0.4 bar; the one weak-test turn shows nothing. Not replicated; weak directional agreement only. The original result stays reported, with its post hoc qualifications (view-segment effect, one trajectory).
+
+Outdoor static (descriptive only, `runs/kaggle/m2-oracle-st/runs/2026-11-19_222356_m2_oracle_bistro_ext_static`): the ruler is invalid at every threshold (FREEZE passes 15%/65%/93%), so its oracle k distribution is not interpreted. The question is closed.
 
 ## D. Decoder results (Step 4)
 
