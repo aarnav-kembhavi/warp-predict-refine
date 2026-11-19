@@ -82,6 +82,38 @@ vary, it is a one-step flip (3 vs 4 at 0.5×; 2 vs 3 at 1× and 2×).
 | C4 | Cross-frame warped feature caching (DeepCache-style shallow pass) gives no useful gain. On fast_turn (3070) k4 XFXF is 0.050 at 546 ms vs k3 0.054 at 546 ms. On slow_forward and static (T4) k4 XFXF / FXXF are 0.054 / 0.122 at about 760 ms vs k3 0.076 / 0.136 at 790 ms: slightly better than k3 on both axes, but all differences are below the same-history seed floor, and no variant beats k4. | `runs/2026-11-16_204206_x_lab_xframe2_fast_turn`, `runs/kaggle/lab-xframe/runs/*`, `runs/kaggle/lab-cache/runs/*` | **fails as a contribution** (a gain under 1 seed floor, old ruler) | weak to moderate (old ruler, 50 frames) |
 | C5 | A G-buffer guided tiny decoder beats a fine-tuned tiny decoder at 512². The guided decoder reaches val LPIPS 0.0455 vs 0.0431 for the no-G-buffer control (vs the full VAE on the same latent, fast_turn held out). Stock TAESD is 0.0580. | `data/gdec/gdec.pt.json`, control log in `FABLE.md` at commit `e0627d6`; finished control this session: `runs/kaggle/m2-gdec-nog-t025/runs/gdec/gdec_nog.gdec.json` (0.0442) | **fails** (the G-buffer adds nothing) | moderate (open loop, 30 validation frames, one room) |
 
+### Outdoor fast_turn: block bootstrap from the autocorrelation, and the chance count (2026-11-19, replication prep)
+
+Both computed before any replication run; rule preregistered in `docs/SESSION_LOG.md` ("Replication of outdoor
+fast_turn: PREREGISTRATION"). Script `scripts/m2_replication_stats.py`.
+
+**Step 1: block length from the autocorrelation (Politis and White 2004, Patton et al. 2009; 21 frames, not the 10
+used before).** Run `runs/2026-11-19_233042_m2_replication_prep_ci`. Against oracle k at 0.5×:
+
+| feature | rho | CI, block 10 (earlier) | CI, block 21 (autocorrelation) |
+|---|---|---|---|
+| fraction disoccluded | +0.56 | [+0.34, +0.67] | [+0.25, +0.65] |
+| depth edge density | +0.53 | [+0.30, +0.65] | [+0.19, +0.64] |
+| fraction valid | -0.54 | [-0.66, -0.30] | [-0.66, -0.26] |
+
+Intervals widen (lower bounds fall by about 0.1) but still exclude 0. At oracle 1×, the lower bounds fall to
++0.07, +0.04 and -0.04 (fraction valid now **includes** 0 only at its upper end: [-0.67, -0.04] still excludes it,
+barely). Verdict unchanged for 0.5× and R_k3 (lowest lower bound +0.12); 1× is marginal.
+
+**Step 2: how many correlations, and how many |rho| >= 0.5 by chance.** Run
+`runs/2026-11-19_233101_m2_replication_prep_chance`. We computed **123** feature-by-target correlations that have a
+defined rho (4 trajectories x 9 features x 4 targets; indoor and outdoor static are constant in most features and
+give 123 of 144, as the rest are undefined). **9 reach |rho| >= 0.5, all on outdoor fast_turn.** Expected by chance:
+- under independent frames: about 1e-8 (not credible: consecutive frames are strongly correlated);
+- under a circular-shift null that keeps both series' autocorrelation: **0.56 expected hits in total**, of which
+  0.50 are on outdoor fast_turn alone (36 tests there). Per test, P(|rho| >= 0.5 by chance) is about 0.0 for fraction
+  valid, 0.06 for fraction disoccluded and **0.15 to 0.23 for depth edge density** against oracle 0.5× and R_k3.
+
+Reading: 9 hits against about 0.6 expected is well above chance overall, but the 9 are three collinear features
+on one trajectory, so they are about one piece of evidence, not nine. Depth edge density alone is not unusual
+for a slow series of 149 frames (a 15 to 23% chance of |rho| >= 0.5 under the shift null). Fraction valid is the
+strongest feature on this test. This is why the replication needs a new trajectory and not more correlations.
+
 ## D. Decoder results (Step 4)
 
 | # | Claim | Evidence | Status | Strength |
