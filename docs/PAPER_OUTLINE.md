@@ -37,9 +37,11 @@ pack, and the model is evaluated outside its training domain.
      k is a 3-vs-4 flip that geometry does not explain (C2, C2o slow_forward).
    - **Failed replication (C2o fast_turn):** on one fast outdoor turn (original street view, local GPU render) disocclusion
      and depth edge density predicted the step need (|rho| 0.53 to 0.63), a view-segment effect from one trajectory and one seed.
-     The preregistered replication on a new outdoor turn (Kaggle CPU render, device shown not to matter) failed on all three features
-     (|rho| <= 0.09 at oracle 0.5x, CIs include 0); that viewpoint was mostly sky and the features barely moved, so the test was weak,
-     but the result is reported as a failed replication, not a finding. The paper is the analysis paper (section 5b).
+     Two preregistered replications on new outdoor turns (Kaggle CPU renders, device shown not to matter): fast_turn_b failed on all three
+     features (|rho| <= 0.09; a weak test, 32 of 150 frames all sky, features barely moving), and the final attempt C1, chosen to be a valid test
+     by preregistered G-buffer criteria (0 all-sky frames, max disocclusion 0.16, std equal to the original's), failed the |rho| >= 0.4 bar with the original's signs
+     (+0.21, +0.16, -0.33 at oracle 0.5x; CIs include 0 for two features). Reported as not replicated (CLAIMS: three turns side by side), not a finding. The paper is the analysis paper (section 5b); a small
+     "directional only, shrinks on a new street" remark is the most the data support. The question is closed.
    - Cross-frame feature caching gains less than one seed floor (C4).
    - A G-buffer guided tiny decoder gains nothing over a fine-tuned one at 512² (C5).
 4. **Decoder and temporal stability.** A learned temporal decoder does not beat plain TAA after the
