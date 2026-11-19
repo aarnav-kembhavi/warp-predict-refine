@@ -749,3 +749,23 @@ geometry at all** (all sky: no pixel has a depth hit; for example frames 20 to 2
 (zero-size array in its unprojection check); fixed to skip the check for frames without hits (the check only, no change to
 exported data; `frames_checked` is now recorded). The viewpoint is the preregistered one and is not changed; the oracle will show
 how the features behave on frames without geometry. Expect many frames with frac_valid/disocclusion at their degenerate values.
+
+## Full CPU render done; merged, verified, converted; robustness check part 1
+
+Kernels `m2-render-ftb-0/1/2` (accounts 1/2/3, CPU, no accelerator, poses 0-49 / 50-99 / 100-149), all COMPLETE without
+queueing (about 15 to 25 min each). Merged into `data/gbuffers/raw/bistro_exterior_fast_turn_b_cpu_150`: 902 files, **every one of
+the 150 poses has all 6 passes (0 missing, 0 zero-size)**, `final_0000.exr` and meta (150 poses, Blender 4.2.3 LTS) present.
+Converted with `export_sequence_pack.py` (depth_far 400.0) to `data/seq/bistro_exterior_ftb/fast_turn_b`: 150 frames, 1.4 GB,
+unprojection check max rel err 3.8e-4 (118 frames checked). **32 of 150 frames contain no geometry (all sky).**
+No local frame is in this pack.
+
+Robustness check, features (Kaggle CPU pack vs local CUDA frames, poses 0 to 60, same code on both; run
+`runs/2026-11-20_022431_m2_device_check_features`): Spearman 1.0000 and Pearson 1.0000 for frac_disoccluded,
+depth_edge_density and frac_valid; max abs difference 3.8e-6, 3.8e-6 and 5.7e-5. The features are insensitive to the device.
+Important context from the same table: on this viewpoint the features hardly move: frac_disoccluded ranges 0 to 0.005 (0.5%),
+depth_edge_density 0 to 0.005, against about 0.1 and 0.08 on the original outdoor fast_turn. The new turn is mostly sky and
+open ground, a different regime from the original (street with buildings). The viewpoint was fixed before rendering (Step 4.2) and is not changed.
+
+Next: private dataset `aakarshprabhu/wpr-ext-ftb-v1` (account 3; the CPU pack `bistro_exterior/fast_turn_b` and the first 10 frames of
+the local reference `bistro_exterior/fast_turn_b_local`); one GPU kernel on account 3 runs (1) the oracle, `oracle_v2.py configs/m2_oracle_bistro_ext.yaml
+--trajectory fast_turn_b`, identical protocol and seed, and (2) `m2_device_check.py lpips` on poses 0 to 9.
