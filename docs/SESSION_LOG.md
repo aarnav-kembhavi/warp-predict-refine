@@ -799,3 +799,10 @@ between the two sources with Spearman 1.0000 and max abs difference 3.8e-6, 3.8e
 by LPIPS 6e-6 on average (ratio to the seed floor: median 2.7e-4, max 4.6e-4, floor mean 0.0196; kernel log, run dir `runs/kaggle/m2-oracle-ftb/runs/2026-11-19_213205_m2_device_check_lpips`, 9 frames).
 So the device does not matter for these measurements.
 Consequence by the human's rule: the outdoor fast_turn result is reported as a failed replication; the outline is the analysis paper.
+
+## Step 4 (descriptive only): outdoor static, original eye (-18.46, 2.07, 4.48), forward (0.92, 0, 0.38)
+
+Same method as the new turn: Kaggle CPU kernels (no accelerator), poses file `data/trajectories/bistro_exterior_static_150.json` shipped inside the kernel,
+split 0-49 / 50-99 / 100-149 over accounts 1 / 2 / 3, then merge, verify, convert (depth_far 400), oracle on one GPU kernel. It does not
+change the verdict above. Expectation stated in advance: all features are constant (the camera does not move), so no feature correlation is defined and the
+result is the oracle k distribution and R_k only.
