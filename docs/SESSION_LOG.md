@@ -588,3 +588,25 @@ Not done: the Kaggle oracle on the new trajectory, the pass rule, outdoor static
 **Replication status: NOT RUN. The preregistered pass rule has not been applied to any data.** It is neither passed
 nor failed. The outdoor fast_turn result stays unreplicated, and its paper framing stays as written (analysis paper
 with the conditional positive flagged).
+
+## Step 4 on Kaggle: render kernel and consistency check (criterion written before the result was fetched)
+
+Human's instruction: no more local rendering; render the new turn (and outdoor static) on Kaggle across the three
+accounts, then run the preregistered oracle. Local Blender: **4.2.3 LTS, hash 0e22e4fcea03, built 2024-10-14**
+(`~/blender/blender --version` in WSL). The Kaggle kernel (`scripts/kaggle_render.py`) installs the official
+`blender-4.2.3-linux-x64` tarball from download.blender.org (same version; it prints its hash for comparison), fetches
+the Bistro asset with `scripts/fetch_assets.py`, and runs the unchanged `scripts/blender_export_gbuffer.py` with
+the arguments of `render_ext_pack.sh` (`--material-fixup bistro --final-samples 64 --final-first-only --device
+CUDA`, 512x512, same passes) plus `--start/--stop`. The poses file is the local `bistro_exterior_fast_turn_b_150.json`
+shipped inside the kernel (sha256 3edb397d2f580e85a6d19e4ba39b2d35b0ef188175b27df7fa97668498cf1f73), so cameras are
+identical by construction. Device: GPU (CUDA, T4) as locally (RTX 3070 CUDA); it is not bitwise the same device, hence the tolerance.
+
+Consistency check, kernel `aarnavkembhavi1/wpr-m2-render-chk` (account 1): poses 0 to 4 of the new turn.
+Criterion (fixed now): compared with the local frames 0 to 4 (`data/gbuffers/raw/bistro_exterior_fast_turn_b_150`),
+- depth and normal (and position): max abs difference within float tolerance, taken as <= 1e-3 relative to the
+  frame's value range for depth and position, <= 1e-3 absolute for unit normals;
+- base colour, roughness, metallic: max abs difference <= 1/255 (0.0039).
+Pass = every pass on every one of the 5 frames. Fail = stop all rendering, report the differences, no mixing of
+sources, no oracle. Local frames are used only as this reference, never in the final trajectory.
+Account order for the parallel render, if the check passes: account 1 poses 0 to 49, account 2 poses 50 to 99,
+account 3 poses 100 to 149. Queue rule: a job queued over 45 minutes moves to a free account.
