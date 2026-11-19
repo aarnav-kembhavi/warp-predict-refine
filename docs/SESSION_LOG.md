@@ -830,3 +830,7 @@ The scan is only a way to choose where to render; validity is decided by the ren
 (identical protocol and seed, `configs/m2_oracle_bistro_ext.yaml`) and stop. If not, C2, then C3. **If none of the three is valid, stop: the scene cannot provide a valid test, and the criteria are not relaxed.**
 **Pass rule, features (fraction disoccluded, depth edge density, fraction valid), block rule (Politis-White, max of feature and target, 2000 resamples, seed 0) and deciding column (oracle k at 0.5x): unchanged from the existing preregistration** (same sign as the original, |rho| >= 0.4, CI excluding 0, all three features).
 Retry budget: 2 attempts per step; no push, main untouched, no gate signed.
+
+Outdoor static (descriptive): Kaggle CPU kernels `m2-render-st-0/1/2` (accounts 1/2/3) all COMPLETE; merged into `data/gbuffers/raw/bistro_exterior_static_cpu_150`:
+902 files, all 150 poses x 6 passes present, none zero-size; converted (depth_far 400, 150 frames, 150 checked, max rel err 4.1e-4). Private dataset `aarnavkembhavi1/wpr-ext-st-v1`;
+oracle kernel `aarnavkembhavi1/wpr-m2-oracle-st` (GPU, account 1) launched with `oracle_v2.py configs/m2_oracle_bistro_ext.yaml --trajectory static`.
