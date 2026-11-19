@@ -37,7 +37,7 @@ pack, and the model is evaluated outside its training domain.
      k is a 3-vs-4 flip that geometry does not explain (C2, C2o slow_forward).
    - **Exception (conditional positive, C2o fast_turn):** on a fast outdoor turn, disocclusion and depth
      edge density predict the step need (|rho| 0.53 to 0.63). It is a view-segment effect from one
-     trajectory and one seed, and needs replication. If it replicates, it becomes the paper's centre:
+     trajectory and one seed, and needs replication (attempted 2026-11-20: the render of a new trajectory was blocked by the memory guard, nothing measured; status: not run). If it replicates, it becomes the paper's centre:
      *when* geometry predicts denoising effort.
    - Cross-frame feature caching gains less than one seed floor (C4).
    - A G-buffer guided tiny decoder gains nothing over a fine-tuned one at 512² (C5).

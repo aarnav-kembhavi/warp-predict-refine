@@ -570,3 +570,21 @@ fresh Blender process per chunk (`--start/--stop` added to `scripts/blender_expo
 meta.json only written when the last pose is reached; the frames 0 to 50 already rendered are kept: same code, one
 sample per pixel, deterministic). Resuming from pose 51. If the guard trips again, this step is logged as failed and
 skipped (failure 2 of 2).
+
+## Step 4.3 result (00:10): render failed twice, replication step skipped per the rule
+
+Attempt 2 (chunks of 25 poses, fresh Blender per chunk) tripped the same guard at 00:07: WSL available fell from
+20.3 GB to 14.7 GB inside one chunk and Windows free memory from 7.2 GB to 4.0 GB. With WSL idle, Windows free memory is
+now only 5.7 GB (browser, Spotify and other apps hold the rest), so a Blender process that takes about 5 to 6 GB cannot
+run under the human's rule "stop if Windows free < 4 GB". I did not relax the rule and did not close the human's
+applications. Both failures logged, step skipped. Everything was killed (no render, Blender or keep-alive loop left
+running except the `wsl sleep infinity` keep-alive).
+
+State: `data/gbuffers/raw/bistro_exterior_fast_turn_b_150` holds 66 basecolor frames (poses 0 to 65; the last one may
+be partial because the kill landed mid-frame, delete the last frame of each pass before resuming). Resume with
+`START=<first missing pose> bash scripts/render_ext_fast_turn_b.sh` once Windows has at least about 10 GB free.
+Not done: the Kaggle oracle on the new trajectory, the pass rule, outdoor static.
+
+**Replication status: NOT RUN. The preregistered pass rule has not been applied to any data.** It is neither passed
+nor failed. The outdoor fast_turn result stays unreplicated, and its paper framing stays as written (analysis paper
+with the conditional positive flagged).
