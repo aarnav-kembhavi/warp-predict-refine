@@ -713,3 +713,28 @@ Decision for the human: whether a looser tolerance is acceptable (for example no
 on the tails: max 0.22 and 0.049), or whether an all-CPU trajectory (every frame from Kaggle CPU, no local frames) is acceptable as
 one source, in which case the check against the local frames only measures a device difference and is not needed. Choosing
 that myself would change the rule after the result, so I did not. Retry budget used: Step 2 and Step 3 once each.
+
+## Decision (human): all-CPU trajectory for the replication; plan and criteria written before the renders
+
+Human's decision: every frame of the new turn and of outdoor static comes from Kaggle CPU; no local frames in either
+trajectory; tolerances not loosened; the preregistered pass rule unchanged (see PREREGISTRATION above: features
+fraction disoccluded, depth edge density, fraction valid; sign as in the original, |rho| >= 0.4, 95% block bootstrap CI
+(Politis-White block) excluding 0, at oracle 0.5x; 1x and R_k3 reported only). Plan:
+1. **Full render** of the new turn, 150 poses, Kaggle CPU kernels (no accelerator, so GPU quota is kept): account 1 poses 0 to 49,
+   account 2 poses 50 to 99, account 3 poses 100 to 149; queue over 45 minutes -> move the share. Merge, check every pose has
+   every pass, convert (INTERFACES format, depth_far 400.0 as the original).
+2. **Robustness check** (before the verdict, does not gate it): on poses 0 to 64, Kaggle CPU vs the local frames: the three
+   features per frame (correlation, max abs difference), computed from both sources with the same code; and FrameDiffuser
+   output on poses 0 to 9 with the same seed and the same history (the previous output of the local-source closed loop is
+   the history for both), LPIPS between the two sources' outputs against the seed floor (LPIPS between two seeds on the same
+   source and history). Reported as a stated limitation in CLAIMS.md either way: the original fast_turn was rendered on a
+   local RTX 3070 (CUDA), the replication on Kaggle CPU. The local frames 0 to 64 are used only here.
+3. **Oracle** on Kaggle GPU, `configs/m2_oracle_bistro_ext.yaml` unchanged protocol and seed, on the new trajectory; verdict by
+   the preregistered rule; commit before step 4.
+4. **Outdoor static** (original eye, forward (0.92, 0, 0.38), the third trajectory of the original pack), rendered on Kaggle CPU,
+   oracle, descriptive only.
+
+### Known issue (Step 5 of the instruction)
+Blender Cycles with `--device CUDA` on a Kaggle T4 kernel gets the kernel cancelled (`CANCEL_ACKNOWLEDGED`, no error text, a
+few seconds into rendering) on all three Kaggle accounts, while the same scene, script and pose with `--device CPU` completes
+(Tests B and C, `runs/kaggle/m2-test-b`, `runs/kaggle/m2-test-c`). Cause not investigated, by instruction. Use CPU kernels for Blender on Kaggle.
