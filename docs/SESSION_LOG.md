@@ -559,3 +559,14 @@ Candidate overlaps: 0.200, **0.000**, 0.132, (0.914 = the existing view itself),
 eye and forward change. Exact values are in `data/trajectories/bistro_exterior_fast_turn_b_150.json`.
 Caveat on overlap: both turns yaw in place through 447 degrees, so each sees all around its own eye; the
 overlap is about the surfaces, not the directions.
+
+## Step 4.3: render attempt 1 stopped by my own memory guard (failure 1 of 2)
+
+Blender (one process, 150 poses) rendered 51 frames (indices 0 to 50, complete in every pass) in about 10 minutes
+while WSL available memory fell from 22.2 GB to 14.8 GB and Windows free memory from 11.2 GB to 3.96 GB. The guard
+from the human's rule (Windows free < 4 GB) tripped at 00:03 and killed Blender. Not a harness stop.
+Choice: do not relax the guard. Cause is Blender's growth inside one process, so render in chunks of 25 poses with a
+fresh Blender process per chunk (`--start/--stop` added to `scripts/blender_export_gbuffer.py`, defaults unchanged,
+meta.json only written when the last pose is reached; the frames 0 to 50 already rendered are kept: same code, one
+sample per pixel, deterministic). Resuming from pose 51. If the guard trips again, this step is logged as failed and
+skipped (failure 2 of 2).
