@@ -536,3 +536,10 @@ Written 2026-11-19 on the human's instruction, before step 1 below was computed 
 31.8 GiB; 27 GB leaves about 4.8 GB for Windows), `processors=4` and `swap=8GB` unchanged, and
 `[experimental] autoMemoryReclaim=dropcache` added. Takes effect after `wsl --shutdown`, which the human runs.
 Waiting for the human's confirmation before any render (step 4).
+
+## Step 4 start: WSL restarted with the new cap
+
+Human's instruction: memory 27GB -> 24GB. `.wslconfig` is now `[wsl2] processors=4, memory=24GB, swap=8GB` and
+`[experimental] autoMemoryReclaim=dropcache`. Session runs on Windows, so I ran `wsl.exe --shutdown`, waited 15 s,
+and started WSL: the first start timed out (known cold boot), the retry worked. `free -g` inside WSL: total 23
+(24 GB cap, as reported), swap 8, 22 free. Guard for this step: stop a job if WSL free < 3 GB or Windows free < 4 GB.
