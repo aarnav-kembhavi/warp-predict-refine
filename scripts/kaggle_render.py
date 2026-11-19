@@ -73,6 +73,14 @@ shutil.rmtree("/tmp/bl", ignore_errors=True)
 '''
 
 
+
+KERNEL_SCAN_TAIL = r"""
+raw = "/kaggle/working/raw"
+os.makedirs(raw, exist_ok=True)
+sh(f"{BL} --background --python scripts/blender_candidate_scan.py -- --scene {fbx} --out {raw}/scan.json "
+   f"--avoid -18.46 2.07 4.48 --avoid -34.46 2.07 -51.52 2>&1 | grep -E '^.scan.|Traceback|Error' | tail -30", cwd=R, env=env)
+"""
+
 KERNEL_A = r'''
 import subprocess
 def sh(c):
@@ -88,7 +96,7 @@ sh("free -g")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("action", choices=["push"])
-    ap.add_argument("--mode", choices=["render", "test-a"], default="render")
+    ap.add_argument("--mode", choices=["render", "test-a", "scan"], default="render")
     ap.add_argument("--device", choices=["CPU", "CUDA"], default="CUDA")
     ap.add_argument("--no-gpu", action="store_true", help="kernel without an accelerator")
     ap.add_argument("--account", type=int, required=True)
@@ -102,7 +110,13 @@ def main():
     slug = f"wpr-{a.name}".replace("_", "-").lower()
     d = KL.REPO / "data" / "kaggle" / "kernels" / f"{a.account}_{slug}"
     d.mkdir(parents=True, exist_ok=True)
-    if a.mode == "test-a":
+    if a.mode == "scan":
+        head = KERNEL[:KERNEL.index('raw = f"/kaggle/working/raw/{OUT}"')]
+        poses_b64 = base64.b64encode(gzip.compress(b"{}")).decode()
+        script = ((head + KERNEL_SCAN_TAIL).replace("__CODE__", KL.tarball()).replace("__POSES__", poses_b64)
+                  .replace("__START__", "0").replace("__STOP__", "1").replace("__OUT__", "scan")
+                  .replace("__BLENDER_URL__", BLENDER_URL).replace("__DEVICE__", "CPU"))
+    elif a.mode == "test-a":
         script = KERNEL_A.replace("__BLENDER_URL__", BLENDER_URL)
     else:
         raw = Path(a.poses).read_bytes()
