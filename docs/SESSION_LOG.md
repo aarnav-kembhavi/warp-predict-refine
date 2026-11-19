@@ -625,3 +625,19 @@ candidates: GPU quota of account 1, memory). Attempt 2 runs on account 2 with a 
 The heartbeat patch put a literal newline inside a string in the generated kernel (SyntaxError at line 38, the kernel
 never started Blender). Fixed (`chr(10).join`), the generated run.py is now syntax-checked locally before waiting, and
 the check is re-pushed on account 2 (kernel version 2). Counted as a bug fix, not as the second failure of the render step.
+
+### Consistency check, attempt 2 (account 2, fixed kernel): cancelled the same way, failure 2 of 2 -> step skipped
+
+Same pattern on a second account: Tesla T4, Blender 4.2.3 hash 0e22e4fcea03, poses sha256 3edb397d..., Bistro fetched
+(0.89 GB, FBX present), then the kernel went to `CANCEL_ACKNOWLEDGED` when Blender was started, before the first 30 s
+heartbeat and with no Blender output (`runs/kaggle/m2-render-chk/wpr-m2-render-chk.log`, account 2; the account 1 log was
+overwritten). No error text, no output files. I did not cancel either kernel. Not an account quota issue (two accounts).
+Untested causes, not tried because the rule is two failures then skip: Blender on Kaggle's 2 x T4 setup, an
+out-of-memory kill, or a kill of long silent `Popen` children.
+
+**Consistency check: not passed (never produced output). Per the rules, no real Kaggle rendering was started, no
+sources were mixed, and the oracle was not run.** The new-turn replication is NOT RUN (second time, now for a different
+reason). `scripts/compare_gbuffer_raw.py` (the comparison) is written and untested on real data.
+Suggested next tries for the human: (a) `--device CPU` on Kaggle (slower, but no CUDA), (b) a Kaggle kernel run with
+Blender's `-d` output to a file and `dmesg`/`free` printed first, (c) free Windows memory and finish the local render
+(66 of 150 poses on disk).

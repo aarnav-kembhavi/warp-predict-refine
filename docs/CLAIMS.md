@@ -114,7 +114,7 @@ on one trajectory, so they are about one piece of evidence, not nine. Depth edge
 for a slow series of 149 frames (a 15 to 23% chance of |rho| >= 0.5 under the shift null). Fraction valid is the
 strongest feature on this test. This is why the replication needs a new trajectory and not more correlations.
 
-**Replication status (2026-11-20): not run.** The preregistered replication (new outdoor turn, |rho| >= 0.4, same signs, block-bootstrap CI excluding 0 at oracle 0.5x) has no data: the render of the new trajectory was stopped twice by the memory guard (SESSION_LOG, Step 4.3). C2o on outdoor fast_turn stays "unreplicated".
+**Replication status (2026-11-20): not run (local render blocked by memory; Kaggle render kernels cancelled twice at Blender start).** The preregistered replication (new outdoor turn, |rho| >= 0.4, same signs, block-bootstrap CI excluding 0 at oracle 0.5x) has no data: the render of the new trajectory was stopped twice by the memory guard (SESSION_LOG, Step 4.3). C2o on outdoor fast_turn stays "unreplicated".
 
 ## D. Decoder results (Step 4)
 
