@@ -543,3 +543,19 @@ Human's instruction: memory 27GB -> 24GB. `.wslconfig` is now `[wsl2] processors
 `[experimental] autoMemoryReclaim=dropcache`. Session runs on Windows, so I ran `wsl.exe --shutdown`, waited 15 s,
 and started WSL: the first start timed out (known cold boot), the retry worked. `free -g` inside WSL: total 23
 (24 GB cap, as reported), swap 8, 22 free. Guard for this step: stop a job if WSL free < 3 GB or Windows free < 4 GB.
+
+## Step 4.2: new outdoor turn chosen (before rendering)
+
+Candidates: `scripts/blender_pick_views.py --n 8` (street level, 80 m free view), file
+`data/trajectories/bistro_ext_views_n8.json`. Overlap with the existing fast_turn measured by ray casting
+(`scripts/blender_view_overlap.py`: 16x16 rays through every 5th frame of the same 150 frame fast_turn at each eye,
+2 m voxels of the hit points; overlap = fraction of the candidate's voxels the existing turn also hits),
+`data/trajectories/bistro_ext_view_overlap.json`. Existing fast_turn eye (-18.46, 2.07, 4.48), forward (0.92, 0, 0.38).
+Candidate overlaps: 0.200, **0.000**, 0.132, (0.914 = the existing view itself), 0.038, 0.203, 0.047, 0.082.
+
+**Chosen: eye (-34.46, 2.07, -51.52), forward (0.71, 0.0, -0.71)** (the second candidate), **overlap fraction 0.000**
+(0.000 of the existing turn's voxels are seen from it either). It is 57 m from the existing eye. Name:
+`fast_turn_b`, same turn rate (3 deg/frame), 150 frames, 512x512, fov 60, same `make_poses.py` code path; only
+eye and forward change. Exact values are in `data/trajectories/bistro_exterior_fast_turn_b_150.json`.
+Caveat on overlap: both turns yaw in place through 447 degrees, so each sees all around its own eye; the
+overlap is about the surfaces, not the directions.
