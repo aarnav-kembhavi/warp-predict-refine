@@ -437,3 +437,18 @@ three temporal rows must reproduce the flicker stored in their `.gdec.json` with
 wrong and its numbers are not used (two failures: logged and skipped). Closed loop rows already exist on the same
 frames for every decoder (`runs/kaggle/m2-dec-int/...` fast_turn, `runs/kaggle/m2-dec-ext/...`). The verdict
 rule is item 4, unchanged.
+
+## Item 2 result (09:42): `runs/2026-11-19_094105_m2_decoder_flicker_openloop_fast_turn`
+
+The validity check passes: the temporal rows reproduce their training logs exactly (0.0242 / 0.0224 / 0.0132).
+The open- and closed-loop table is in `docs/CLAIMS.md` (decoder flicker table). In both loops every temporal lam
+sits above the full VAE + TAA curve. The verdict is unchanged under the human's rule: the temporal decoder does
+not beat TAA, and fine tuned TAESD is the speed result. Item 3 (Step 2 verdict sentence, R_k for k = 2, 3, 4,
+oracle constancy at 0.5x / 1x / 2x) was added to CLAIMS.md and the morning report. Correction to the 01:34
+entry: slow_forward is constant at 0.5x (91%, so >= 90%); the kill criterion is met on slow_forward only.
+
+## 09:45 render, keep-alive and page cache loop restarted (human's go-ahead, latency runs finished)
+
+`scripts/render_ext_pack.sh` skips the finished slow_forward and renders fast_turn and static. Plan: when it
+finishes, upload a new version of `wpr-ext-pack-v1` and run 3b on outdoor fast_turn and static on Kaggle,
+using the 01:36 criterion unchanged.

@@ -40,6 +40,39 @@ in one comparison.
 
 ## C. The original project claim and its relatives (negative results)
 
+### Step 2 indoor verdict (Bistro interior, 3 × 149 frames, same-history ruler)
+
+**Indoors, step count matters beyond seed noise only below three steps.** Two steps exceed the seed floor
+on 95% to 97% of frames. Three steps stay within it on 94% to 100%, and four on 100%.
+
+Runs:
+- `runs/kaggle/m2-oracle-slow-forward/runs/2026-11-18_192858_m2_oracle_bistro_int_slow_forward`
+- `runs/kaggle/m2-oracle-fast-turn/runs/2026-11-18_192900_m2_oracle_bistro_int_fast_turn`
+- `runs/kaggle/m2-oracle-static/runs/2026-11-18_192856_m2_oracle_bistro_int_static`
+
+R_k = step effect / seed floor, as median (p10 to p90); fraction of frames with R_k < 1:
+
+| | slow_forward | fast_turn | static |
+|---|---|---|---|
+| R_k2 | 1.42 (1.14 to 1.60); 4.7% | 1.39 (1.17 to 1.65); 2.7% | 1.98 (1.31 to 2.90); 4.7% |
+| R_k3 | 0.60 (0.51 to 0.67); 100% | 0.62 (0.48 to 0.71); 100% | 0.62 (0.39 to 0.87); 94.0% |
+| R_k4 | 0.33 (0.28 to 0.37); 100% | 0.33 (0.23 to 0.40); 100% | 0.27 (0.14 to 0.34); 100% |
+
+Oracle k is the smallest k with step effect ≤ m × seed floor. It counts as **constant** when one value
+covers ≥ 90% of frames. A threshold is *invalid* when FREEZE passes it on > 10% of frames.
+
+| threshold | slow_forward | fast_turn | static |
+|---|---|---|---|
+| 0.5× | {3: 13, 4: 136}, 91%, **constant** | {3: 20, 4: 129}, 87%, not constant | {3: 32, 4: 116, 6: 1}, 78%, not constant |
+| 1× | {2: 7, 3: 142}, 95%, **constant** | {2: 4, 3: 145}, 97%, **constant** | {2: 7, 3: 133, 4: 9}, 89%, not constant; *invalid* (FREEZE 85%) |
+| 2× | {2: 148, 3: 1}, 99%, **constant**; *invalid* (FREEZE 100%) | {2: 149}, 100%, **constant** | {2: 81, 3: 68}, 54%, not constant; *invalid* (FREEZE 99%) |
+
+The kill criterion ("constant at all three thresholds") is met on slow_forward only. Where oracle k does
+vary, it is a one-step flip (3 vs 4 at 0.5×; 2 vs 3 at 1× and 2×).
+
+**Second: features.** No geometry feature predicts that flip (C2 below): none reaches |rho| ≥ 0.5 with a
+95% CI excluding 0.
+
 | # | Claim | Evidence | Status | Strength |
 |---|---|---|---|---|
 | C1 | Warp start (begin denoising from the reprojected previous frame) beats from-noise sampling at equal steps. | Gate 3 provisional: `runs/2026-11-12_043738_gate3_bistro_int_slow_forward`, `..._051825_..._fast_turn`, `..._055924_..._static`. B2/B1 LPIPS ratio at N = 4 is 5.6 / 10.2 / 3.7, artefacts on all trajectories. Not fixed by tone matching (LPIPS stays 0.28, `scripts/x_tone_check.py` on `runs/2026-11-16_201814_...`). | **fails** | strong (149 frames × 3, large effect) |
@@ -57,6 +90,44 @@ in one comparison.
 | D2 | A temporal tiny decoder (warped previous output + validity as input) lies below the full VAE + TAA curve on fidelity vs flicker. | Same runs; `docs/m2/dec_indoor_fast_turn.png`, `docs/m2/dec_outdoor_slow_forward.png`. Every temporal point (lam 0.25, 1, 4) is dominated by the TAA curve on both scenes. Indoors, at flicker 0.0243, TAA has LPIPS ≈ 0.011 vs 0.043. | **fails** (kill criterion of 01:04 met) | moderate (pre-registered; one trajectory per scene; the flicker metric favours TAA, see the SESSION_LOG caveats) |
 | D3 | `cond: latent` (reuse the previous final latent as the ControlLoRA condition, no VAE encode) is within 10% on LPIPS and flicker. | Same runs. Holds indoors: VAE flicker 0.0269 vs 0.0274; fine-tuned TAESD LPIPS +6%. Outdoors: fine-tuned TAESD LPIPS +68%, VAE flicker −19%. | **fails** (holds indoors only) | moderate |
 | D4 | Speed on the local RTX 3070 (fp16, fast_turn, 129 timed frames). B0 2374.6 ms p50 / 2435.0 ms p99. k3 full VAE 950.4 ms p50: 2.50× (same run). k3 fine-tuned TAESD 655.1 ms p50 / 710.7 ms p99: 1.54× over k3 full VAE (same run). At k = 3 with a tiny decoder the UNet is 75% of the frame and ControlNet 18%. | `runs/2026-11-19_041756_m2_speed_b0check_fast_turn`, `runs/2026-11-19_032344_m2_speed_fast_turn`, `docs/m2/stage_breakdown_3070.png` | holds (B0 to the fastest path, about 3.6×, crosses runs: an estimate only) | strong for within-run ratios |
+
+### Decoder flicker on the same frames, open and closed loop (the human's item 2, 2026-11-19)
+
+Indoor held-out fast_turn. **Open loop** fixes the stored k = 4 latent sequence (seed 0, 148 frames, fp32
+decoders); only the decoder's own history feeds back. Run:
+`runs/2026-11-19_094105_m2_decoder_flicker_openloop_fast_turn`. Its temporal rows reproduce the
+training logs exactly (0.0242 / 0.0224 / 0.0132).
+
+**Closed loop** is the k = 3 loop, where each method's displayed frame is the next frame's history. Run:
+`runs/kaggle/m2-dec-int/runs/2026-11-18_214940_m2_decoders_bistro_int_kaggle_fast_turn`, 149 frames.
+
+Base colour flicker floor (closed loop) is 0.0129. LPIPS is against the full VAE decode of the same
+latent.
+
+| decoder | open loop flicker | open loop LPIPS | closed loop flicker | closed loop LPIPS |
+|---|---|---|---|---|
+| full VAE | 0.0269 | 0 | 0.0274 | 0 |
+| full VAE + TAA 0.4 | 0.0119 | 0.0554 | 0.0114 | 0.0543 |
+| full VAE + TAA 0.2 | 0.0070 | 0.0950 | 0.0062 | 0.0915 |
+| full VAE + TAA 0.1 | 0.0040 | 0.1276 | 0.0034 | 0.1215 |
+| stock TAESD | 0.0277 | 0.0571 | 0.0289 | 0.0553 |
+| fine-tuned TAESD (no G-buffer) | 0.0249 | 0.0438 | 0.0261 | 0.0415 |
+| temporal lam 0.25 | 0.0242 | 0.0420 | 0.0255 | 0.0398 |
+| temporal lam 1 | 0.0224 | 0.0451 | 0.0243 | 0.0428 |
+| temporal lam 4 | 0.0132 | 0.0990 | 0.0187 | 0.0873 |
+
+**Reading against the unchanged rule.** In both loops every temporal lam sits **above** the full VAE + TAA
+curve. At equal flicker, TAA's LPIPS (by linear interpolation) is:
+
+| | lam 0.25 | lam 1 | lam 4 |
+|---|---|---|---|
+| open loop, TAA vs temporal | 0.010 vs 0.042 | 0.017 vs 0.045 | 0.051 vs 0.099 |
+| closed loop, TAA vs temporal | 0.006 vs 0.040 | 0.011 vs 0.043 | 0.030 vs 0.087 |
+
+The temporal decoder therefore does not beat TAA. It is worse than TAA at equal flicker, not level with it.
+
+The temporal decoders' flicker gain over the full VAE (lam 1: 0.0224 vs 0.0269 open loop) is mostly what the
+plain fine-tuned TAESD already gives (0.0249). Fine-tuned TAESD remains the speed result (D1, D4).
 
 ## E. Speed facts already measured (Phase 0)
 
