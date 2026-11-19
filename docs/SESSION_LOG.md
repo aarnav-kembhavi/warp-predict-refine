@@ -509,3 +509,23 @@ that is where the step need moves with geometry.
 
 Replication needed before any claim (none run): a second seed of this trajectory, a second outdoor turning
 trajectory, and outdoor static (still unrendered; its features would be constant).
+
+## Replication of outdoor fast_turn: PREREGISTRATION (written before any replication run; not to be changed)
+
+Written 2026-11-19 on the human's instruction, before step 1 below was computed and before any new render.
+- **Features: only** fraction disoccluded (`frac_disoccluded`), depth edge density (`depth_edge_density`),
+  fraction valid (`frac_valid`). No new features.
+- **Target:** oracle k at 0.5x of the seed floor (the primary one, as in the original result). R_k3 and oracle 1x
+  are reported but do not decide.
+- **Pass, on a NEW outdoor turning trajectory (a different part of the street):** every one of the three features
+  has the same sign as on the original fast_turn (disoccluded +, depth edges +, fraction valid -), |rho| >= 0.4,
+  and a 95% moving block bootstrap interval that excludes zero.
+- **Block length, stated up front:** chosen from the autocorrelation, not by hand. Politis and White (2004) with the
+  Patton, Politis and White (2009) correction, on the ranks of the feature and of the target separately, the larger
+  of the two, capped at n/3. 2000 resamples, seed 0. The same rule is applied to the original trajectory (step 1)
+  and to the new one. Implementation: `scripts/m2_replication_stats.py`.
+- Protocol otherwise unchanged: `configs/m2_oracle_bistro_ext.yaml`, same thresholds and validity rules, fp16,
+  same seed per frame, Kaggle T4 (oracle only, no latency numbers).
+- Not run: a second seed of the existing fast_turn (it shares the street layout and cannot test generalisation).
+- A failure to meet the pass rule is reported as a failed replication, and the original result is then written up
+  as unreplicated on a single trajectory.
