@@ -96,14 +96,14 @@ used before).** Run `runs/2026-11-19_233042_m2_replication_prep_ci`. Against ora
 | depth edge density | +0.53 | [+0.30, +0.65] | [+0.19, +0.64] |
 | fraction valid | -0.54 | [-0.66, -0.30] | [-0.66, -0.26] |
 
-Intervals widen (lower bounds fall by about 0.1) but still exclude 0. At oracle 1×, the lower bounds fall to
-+0.07, +0.04 and -0.04 (fraction valid now **includes** 0 only at its upper end: [-0.67, -0.04] still excludes it,
-barely). Verdict unchanged for 0.5× and R_k3 (lowest lower bound +0.12); 1× is marginal.
+Intervals widen (lower bounds fall by about 0.1) but still exclude 0. At oracle 1×, the bounds that sit nearest 0 fall to
++0.07 (disoccluded), +0.04 (depth edges) and -0.04 (fraction valid, upper end of [-0.67, -0.04]): all still exclude
+0, barely. Verdict unchanged for 0.5× and R_k3 (lowest lower bound +0.12); 1× is marginal.
 
 **Step 2: how many correlations, and how many |rho| >= 0.5 by chance.** Run
-`runs/2026-11-19_233101_m2_replication_prep_chance`. We computed **123** feature-by-target correlations that have a
-defined rho (4 trajectories x 9 features x 4 targets; indoor and outdoor static are constant in most features and
-give 123 of 144, as the rest are undefined). **9 reach |rho| >= 0.5, all on outdoor fast_turn.** Expected by chance:
+`runs/2026-11-19_233101_m2_replication_prep_chance`. We computed **123** feature-by-target correlations with a defined rho
+(4 moving trajectories x 9 features x 4 targets = 144, minus 21 undefined where a feature is constant; indoor
+static has every feature constant, so all its correlations are undefined and it contributes none). **9 reach |rho| >= 0.5, all on outdoor fast_turn.** Expected by chance:
 - under independent frames: about 1e-8 (not credible: consecutive frames are strongly correlated);
 - under a circular-shift null that keeps both series' autocorrelation: **0.56 expected hits in total**, of which
   0.50 are on outdoor fast_turn alone (36 tests there). Per test, P(|rho| >= 0.5 by chance) is about 0.0 for fraction
