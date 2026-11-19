@@ -675,3 +675,12 @@ file and a free-memory log every 10 s, C: same on GPU). `kaggle_render.py` got `
 - Fix to `scripts/compare_gbuffer_raw.py` made before looking at any GPU result: the depth/position tolerance was 1e-3 of the
   value range, and the range was dominated by the sky depth (about 1e10), making the depth tolerance meaningless.
   The range now excludes values >= 1e5 (sky); nothing else changed. Depth tolerance is therefore 1e-3 x the finite depth range of the frame.
+
+### Test C (GPU, account 3, `aakarshprabhu/wpr-m2-test-c`): cancelled, with logging
+
+Same one pose, `--device CUDA`, with the free-memory log. Log shows Blender running (10 s heartbeats at 101 s and 111 s: 2.6 GB
+then 10.1 GB used, 22 GB available, so not memory), then the kernel went `CANCEL_ACKNOWLEDGED` at about 111 s, with
+no Blender output, no files and no error. Identical to the two earlier failures, on a third account.
+**Finding: the GPU path (Blender Cycles `--device CUDA` on the Kaggle T4 kernel) kills the kernel; the CPU path
+(Test B, same scene, script and pose) completes.** I cannot say why (no error is reported); ruled out: our re-push or cancel,
+memory, Blender libs, assets, poses, account. Use the CPU device on Kaggle from here on.
