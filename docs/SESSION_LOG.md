@@ -936,3 +936,42 @@ Failure writes a negative result into `docs/CLAIMS.md` and stops. Scripts: `scri
 ## 2026-11-20 Gate A: RESULT (FAILED, stop)
 
 Run `runs/2026-11-20_162030_gate_a_demod_indoor`, script `scripts/gate_a_demod.py` (implementation details fixed before the run, not tuned: a frame's previous-frame mask must warp to > 0.99 for flicker statistics; guided-filter window means use the valid mask). Condition 1: low-frequency S has >= 50% of both seed variance and flicker on 1 of 3 trajectories (fast_turn) -> fail. Condition 2: the S_low blend dominates colour TAA on 0 of 3 trajectories -> fail. Gate A FAILED; tables in `docs/CLAIMS.md` section F. Outdoor not measurable on existing runs (stated in the preregistration). No parameters were changed, no new diffusion, nothing pushed, main untouched. Stopped per the rule.
+
+
+## 2026-11-21 Gate 1 (3DGS noise floor / "chaos" direction): PREREGISTRATION (committed before any run)
+
+Hypothesis under test: 3DGS training is chaotic enough that the run-to-run spread of the quality metrics (from GPU
+non-determinism alone, and from the seed) is comparable to the deltas that papers claim.
+
+**Day 0 (no long runs).** (a) Read the code of gsplat, the original 3DGS (graphdeco-inria/gaussian-splatting), LiteGS and
+Faster-GS for a deterministic backward option; report what exists, with file and line. (b) Train gsplat twice on one small
+scene, fixed seed, 7000 iterations; compare the final parameter tensors bitwise (means, scales, quats, opacities, SH). Report
+identical or not. If identical, find the reason (no atomics, or integer atomics) before any Gate 1 run.
+
+**Gate 1 runs.** gsplat (its reference trainer `examples/simple_trainer.py`, default strategy, default hyperparameters of the
+release pinned in the run config), 4 indoor Mip-NeRF 360 scenes: room, counter, kitchen, bonsai; `images_2` (the standard
+indoor resolution), every 8th image held out as the test set (the trainer's default), 30000 iterations. Per scene: 10 runs
+"fixed" (the same seed 0, so they differ only by GPU non-determinism) and 10 runs "seeds" (seeds 1..10). Sharded across the
+three Kaggle accounts (private datasets). Per run: test PSNR, SSIM, LPIPS (the trainer's own evaluation, LPIPS-VGG as in the
+original 3DGS protocol if available, otherwise as the trainer reports and stated), final Gaussian count.
+
+**Statistics.** Per scene and condition: sample standard deviation (ddof = 1) of test PSNR over the 10 runs. seed_std = std of
+the "seeds" condition; fixed_std = std of the "fixed" condition; ratio = fixed_std / seed_std. Same for SSIM, LPIPS and count
+(reported).
+
+**PASS RULE (decisive, fixed now):**
+- median over the 4 scenes of seed_std(PSNR) >= 0.1 dB, AND
+- median over the 4 scenes of fixed_std / seed_std (PSNR) >= 0.5.
+Fail either and the chaos hypothesis is dead: write it up and stop. A run that crashes or does not finish is rerun with the same
+seed once; if it fails again the scene keeps fewer runs and this is stated (the std is then over fewer runs). No run is dropped for
+being an outlier. No hyperparameter is changed after seeing results.
+
+**In parallel, no GPU (descriptive, not a gate).** From 50 recent 3DGS papers (list and selection rule logged before extraction:
+the 50 most recent 3DGS-method papers in the arXiv listing available to me, cs.CV, title or abstract containing Gaussian
+Splatting and a novel method, excluding surveys), extract the claimed main and ablation deltas on PSNR, record per paper whether
+it reports multiple runs, and report the share of deltas below 2x the measured seed_std of the base method (from Gate 1, so this
+is computed only after the gate runs; before that only the extraction is done). Deltas that I cannot read from the paper text are
+not guessed.
+
+Constraints: no push, `main` untouched, no gate signed, Kaggle datasets private, credentials never printed or committed,
+every number from a run directory.
