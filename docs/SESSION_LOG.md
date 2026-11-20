@@ -984,3 +984,22 @@ Commits read: gsplat `512d366` (2026-09-19), original 3DGS `54c035f` with its ra
 - **LiteGS:** float `atomicAdd` in `litegs/submodules/gaussian_raster/raster.cu` (lines 297-298, 804) and in compaction; no determinism option found by grep.
 - **Faster-GS:** float `atomicAdd` of grad_mean2d, grad_conic, grad_opacity in `FasterGSCudaBackend/.../kernels_backward.cuh:510-520`; no determinism option found.
 So none of the four offers a deterministic backward; all rely on float atomics, whose summation order is not fixed. (Not verified: whether pip releases differ from these commits.)
+
+## Salvage overnight run (2026-11-21), decisions log
+
+Gates preregistered in `docs/GATES.md` "Salvage gates", commit 7ea39d1, before any run. Branches exp/cuda-kernels (this log's branch),
+exp/move1-systems, exp/move2-generality, exp/cuda-raster-draft, all cut from exp/measurement-v2 at c0b92dc.
+
+Decisions made without asking (reason in brackets):
+1. Vast.ai cap: the brief's "<CAP>" was never filled in. Treated as USD 0, no instance created. [Never exceed an unknown cap.]
+2. nvcc: none in env `wpr`. Used nvcc 12.1 from the existing conda env `gs` as CUDA_HOME with torch 2.5.1+cu121 (`scripts/wsl_cuda_env.sh`) and pip-installed `ninja`. [Matches torch's CUDA; no sudo; no new download.]
+3. Kernels use float64 for the geometry and bit-matching arithmetic (`--fmad=false`, torch's grid_sample order). [Needed for 1e-4 / 99.9% against the float64 reference; costs speed on a 1/64 rate fp64 GPU, see kernels/BENCH.md.]
+4. First kernel gate run `runs/2026-11-21_031655_kernel_gate` showed 1-pixel mask flips (tau_d held as float32, reference compares float64); fixed, rerun `runs/2026-11-21_032150_kernel_gate` passes. Both are kept.
+5. Move 1 quality eval runs LOCALLY, not on Kaggle. [The 3-step pipeline takes about 1 s/frame locally; the weights already live in WSL, Kaggle would add a model upload and a second GPU type. Latency is local anyway.]
+6. Move 1 operationalisation, written BEFORE any GTAA model output exists (kernel tests used stand-in images only), no gate threshold touched:
+   - Same-history protocol (EVAL_PROTOCOL.md): history h_t = B0 closed-loop output t-1 (8 bit), the same for every configuration; the accumulation chains of TAA/GTAA/FREEZE/BLUR are post-processing state and never feed the model.
+     Raw frame = 3 steps + fine-tuned TAESD (`gdec_nog`), seed frame_seed(0, t). Scenes: interior fast_turn (Hillside) and exterior slow_forward (DowntownWest), 149 frames each (the trajectories used for the decoder claims D1/D2).
+   - G-M1 aggregate per scene = MEDIAN over frames. (a) median flicker reduction (1 - flicker/flicker_raw) of GTAA >= that of plain TAA at the same alpha. (b) median error over validity=0 pixels (LPIPS map vs the raw frame) of GTAA at least 10% below TAA's;
+     (note 2 of the preregistration predicts a tie). (c) median q = LPIPS(out; raw_t)/seed_floor_t of GTAA <= TAA's. Main alpha 0.1; 0.2 and 0.4 supplementary.
+   - (d) per-frame pass test for FREEZE and BLUR: the frame passes if flicker reduction >= TAA's (a) AND q <= TAA's (c). The test is valid if FREEZE and BLUR pass on <= 10% of frames. (b) is left out of this per-frame test because the tie makes it unpassable for every method.
+   - "Same seeds per frame": every chain uses the same raw frame, hence the same seed and the same latent.
