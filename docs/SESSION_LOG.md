@@ -1029,3 +1029,11 @@ Failures fixed before this result (infra, not results): Hugging Face `datasets` 
 
 ### 3DGS pilot Step 3 launched (2026-11-21)
 40 runs (room and counter, each 10 fixed seed 0 + 10 seeds 1..10, 7000 it) in six kernels, plan in `runs/gs_pilot/plan.json`: `g1-pilot-k1..k6` on accounts 1,2,3,1,2,3 (7,7,7,7,6,6 runs, jobs interleaved so every kernel holds both scenes and both conditions). Per run GPU name, driver, torch, CUDA and gsplat versions are recorded in each kernel's results.json. A run on a GPU that is not a T4, or from a kernel with different torch/CUDA, is flagged and the criteria are also reported without it.
+
+## 3DGS pilot result (Step 3/4; criteria unchanged from 9458835)
+40 of 40 runs completed, none failed, none repeated; all Tesla T4, torch 2.11.0+cu130, CUDA 13.0, gsplat v1.5.3 (937e299). No non-T4 runs, so no flagged variant. Script: scripts/gs_pilot_analyze.py; data: runs/gs_pilot/pilot_results.json. Bootstrap: 2000 resamples of runs within each condition, seed 0.
+| scene | seed std (PSNR dB) [95% CI] | fixed-seed std [95% CI] | ratio fixed/seed [95% CI] | Gaussian count std / min / max (fixed; seed) | crit1 (>=0.1) | crit2 (>=0.5) |
+|---|---|---|---|---|---|---|
+| room | 0.167 [0.048, 0.242] | 0.147 [0.067, 0.183] | 0.88 [0.39, 2.91] | 5275 / 1010822 / 1027094; 5590 / 1008453 / 1028930 | yes | yes |
+| counter | 0.037 [0.013, 0.048] | 0.112 [0.029, 0.157] | 3.00 [0.77, 9.18] | 3020 / 868240 / 877062; 4035 / 862870 / 876041 | NO | yes |
+All 10 fixed-seed runs have distinct parameter hashes on both scenes. Decision: NOT promising (counter fails criterion 1; both scenes must meet both). Nothing tuned afterward; the 30k Gate 1 is not run.
