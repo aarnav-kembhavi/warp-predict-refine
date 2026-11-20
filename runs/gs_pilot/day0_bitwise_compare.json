@@ -1,0 +1,100 @@
+{
+ "room_a,room_b": {
+  "jobs": "room_a,room_b",
+  "bitwise_identical_all": false,
+  "tensors": {
+   "means": {
+    "shape": [
+     1019063,
+     3
+    ],
+    "identical": false
+   },
+   "opacities": {
+    "shape": [
+     1019063
+    ],
+    "identical": false
+   },
+   "quats": {
+    "shape": [
+     1019063,
+     4
+    ],
+    "identical": false
+   },
+   "scales": {
+    "shape": [
+     1019063,
+     3
+    ],
+    "identical": false
+   },
+   "sh0": {
+    "shape": [
+     1019063,
+     1,
+     3
+    ],
+    "identical": false
+   },
+   "shN": {
+    "shape": [
+     1019063,
+     15,
+     3
+    ],
+    "identical": false
+   }
+  }
+ },
+ "counter_a,counter_b": {
+  "jobs": "counter_a,counter_b",
+  "bitwise_identical_all": false,
+  "tensors": {
+   "means": {
+    "shape": [
+     872996,
+     3
+    ],
+    "identical": false
+   },
+   "opacities": {
+    "shape": [
+     872996
+    ],
+    "identical": false
+   },
+   "quats": {
+    "shape": [
+     872996,
+     4
+    ],
+    "identical": false
+   },
+   "scales": {
+    "shape": [
+     872996,
+     3
+    ],
+    "identical": false
+   },
+   "sh0": {
+    "shape": [
+     872996,
+     1,
+     3
+    ],
+    "identical": false
+   },
+   "shN": {
+    "shape": [
+     872996,
+     15,
+     3
+    ],
+    "identical": false
+   }
+  }
+ }
+}

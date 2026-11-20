@@ -1,0 +1,98 @@
+[
+ {
+  "name": "room_a",
+  "scene": "room",
+  "seed": 0,
+  "steps": 7000,
+  "rc": 0,
+  "gpu_index": 0,
+  "gpu": "Tesla T4",
+  "seconds": 1118.5,
+  "env_torch": "2.11.0+cu130",
+  "env_cuda": "13.0",
+  "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae",
+  "env_gsplat_tag": "v1.5.3",
+  "env_driver": [
+   "580.178.04"
+  ],
+  "psnr": 30.41023826599121,
+  "ssim": 0.9129572510719299,
+  "lpips": 0.22979556024074554,
+  "ellipse_time": 0.01521442486689641,
+  "num_GS": 1019063,
+  "param_sha256": "ea803b3ef8dc8a1e7443110f603fde5b532b7ff82dfe8a49851c13e3ee8e7705",
+  "n_gaussians": 1019063
+ },
+ {
+  "name": "room_b",
+  "scene": "room",
+  "seed": 0,
+  "steps": 7000,
+  "rc": 0,
+  "gpu_index": 1,
+  "gpu": "Tesla T4",
+  "seconds": 1121.2,
+  "env_torch": "2.11.0+cu130",
+  "env_cuda": "13.0",
+  "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae",
+  "env_gsplat_tag": "v1.5.3",
+  "env_driver": [
+   "580.178.04"
+  ],
+  "psnr": 30.340150833129883,
+  "ssim": 0.912464439868927,
+  "lpips": 0.22978626191616058,
+  "ellipse_time": 0.016145351605537612,
+  "num_GS": 1014787,
+  "param_sha256": "c41b8ca56e15e1b3efd91b0b601119b5b01be0ac23892fd573a67d1187a6e377",
+  "n_gaussians": 1014787
+ },
+ {
+  "name": "counter_a",
+  "scene": "counter",
+  "seed": 0,
+  "steps": 7000,
+  "rc": 0,
+  "gpu_index": 0,
+  "gpu": "Tesla T4",
+  "seconds": 1027.6,
+  "env_torch": "2.11.0+cu130",
+  "env_cuda": "13.0",
+  "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae",
+  "env_gsplat_tag": "v1.5.3",
+  "env_driver": [
+   "580.178.04"
+  ],
+  "psnr": 27.673044204711914,
+  "ssim": 0.8964057564735413,
+  "lpips": 0.215905100107193,
+  "ellipse_time": 0.015721742312113443,
+  "num_GS": 872996,
+  "param_sha256": "2f268318ba33a458c1554db57c108da92c5d6d2d2358cc7026a075165a14de7b",
+  "n_gaussians": 872996
+ },
+ {
+  "name": "counter_b",
+  "scene": "counter",
+  "seed": 0,
+  "steps": 7000,
+  "rc": 0,
+  "gpu_index": 1,
+  "gpu": "Tesla T4",
+  "seconds": 1030.6,
+  "env_torch": "2.11.0+cu130",
+  "env_cuda": "13.0",
+  "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae",
+  "env_gsplat_tag": "v1.5.3",
+  "env_driver": [
+   "580.178.04"
+  ],
+  "psnr": 27.486251831054688,
+  "ssim": 0.8950802087783813,
+  "lpips": 0.2160041332244873,
+  "ellipse_time": 0.01656175454457601,
+  "num_GS": 876626,
+  "param_sha256": "cc655b74f73249e4c64d0d4098cd5d5f1e436469062cbce7bcbeea9d194dd07e",
+  "n_gaussians": 876626
+ }
+]

@@ -1,0 +1,278 @@
+[
+ {
+  "account": 1,
+  "name": "g1-pilot-k1",
+  "jobs": [
+   {
+    "name": "room_fixed0",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed1",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed3",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed4",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed6",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed7",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed9",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   }
+  ]
+ },
+ {
+  "account": 2,
+  "name": "g1-pilot-k2",
+  "jobs": [
+   {
+    "name": "room_seed1",
+    "scene": "room",
+    "seed": 1,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed2",
+    "scene": "counter",
+    "seed": 2,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed4",
+    "scene": "room",
+    "seed": 4,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed5",
+    "scene": "counter",
+    "seed": 5,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed7",
+    "scene": "room",
+    "seed": 7,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed8",
+    "scene": "counter",
+    "seed": 8,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed10",
+    "scene": "room",
+    "seed": 10,
+    "steps": 7000
+   }
+  ]
+ },
+ {
+  "account": 3,
+  "name": "g1-pilot-k3",
+  "jobs": [
+   {
+    "name": "counter_fixed0",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed2",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed3",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed5",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed6",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed8",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed9",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   }
+  ]
+ },
+ {
+  "account": 1,
+  "name": "g1-pilot-k4",
+  "jobs": [
+   {
+    "name": "counter_seed1",
+    "scene": "counter",
+    "seed": 1,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed3",
+    "scene": "room",
+    "seed": 3,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed4",
+    "scene": "counter",
+    "seed": 4,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed6",
+    "scene": "room",
+    "seed": 6,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed7",
+    "scene": "counter",
+    "seed": 7,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed9",
+    "scene": "room",
+    "seed": 9,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed10",
+    "scene": "counter",
+    "seed": 10,
+    "steps": 7000
+   }
+  ]
+ },
+ {
+  "account": 2,
+  "name": "g1-pilot-k5",
+  "jobs": [
+   {
+    "name": "room_fixed1",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed2",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed4",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed5",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "room_fixed7",
+    "scene": "room",
+    "seed": 0,
+    "steps": 7000
+   },
+   {
+    "name": "counter_fixed8",
+    "scene": "counter",
+    "seed": 0,
+    "steps": 7000
+   }
+  ]
+ },
+ {
+  "account": 3,
+  "name": "g1-pilot-k6",
+  "jobs": [
+   {
+    "name": "room_seed2",
+    "scene": "room",
+    "seed": 2,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed3",
+    "scene": "counter",
+    "seed": 3,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed5",
+    "scene": "room",
+    "seed": 5,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed6",
+    "scene": "counter",
+    "seed": 6,
+    "steps": 7000
+   },
+   {
+    "name": "room_seed8",
+    "scene": "room",
+    "seed": 8,
+    "steps": 7000
+   },
+   {
+    "name": "counter_seed9",
+    "scene": "counter",
+    "seed": 9,
+    "steps": 7000
+   }
+  ]
+ }
+]

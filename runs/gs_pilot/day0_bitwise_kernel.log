@@ -1,0 +1,188 @@
+start 13:25:17
++ nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; python -c 'import torch;print(torch.__version__, torch.version.cuda)'; df -h /kaggle/working | tail -1; nvcc --version | tail -2
+Tesla T4, 15360 MiB
+Tesla T4, 15360 MiB
+2.11.0+cu130 13.0
+/dev/loop2       20G  124K   20G   1% /kaggle/working
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
++ pip uninstall -y -q datasets
+
++ pip install -q remotezip tyro viser 'imageio[ffmpeg]' scikit-learn tensorly piexif 'torchmetrics[image]' lpips opencv-python-headless tensorboard pyyaml matplotlib ninja scipy splines
+
++ pip install -q --no-build-isolation git+https://github.com/rmbrualla/pycolmap@cc7ea4b7301720ac29287dbe450952511b32125e git+https://github.com/nerfstudio-project/nerfview@4538024fe0d15fd1a0e4d760f3695fc44ca72787
+
++ sed -i 's/np.uint64(-1)/np.uint64(2**64-1)/g' $(pip show pycolmap | sed -n 's/^Location: //p')/pycolmap/*.py
+
++ pip install -q --no-build-isolation git+https://github.com/rahul-goel/fused-ssim@328dc9836f513d00c4b5bc38fe30478b4435cbb5 git+https://github.com/harry7557558/fused-bilagrid@90f9788e57d3545e3a033c1038bb9986549632fe
+
++ cd /kaggle/temp && git clone -q https://github.com/nerfstudio-project/gsplat.git && cd gsplat && git checkout -q 937e29912570c372bed6747a5c9bf85fed877bae
+
++ cd /kaggle/temp/gsplat && git submodule update --init --recursive && git log -1 --format=%H && BUILD_NO_CUDA=1 pip install -q --no-build-isolation -e .
+Submodule 'gsplat/cuda/csrc/third_party/glm' (https://github.com/g-truc/glm.git) registered for path 'gsplat/cuda/csrc/third_party/glm'
+Cloning into '/kaggle/temp/gsplat/gsplat/cuda/csrc/third_party/glm'...
+Submodule path 'gsplat/cuda/csrc/third_party/glm': checked out '33b4a621a697a305bc3a7610d290677b96beb181'
+937e29912570c372bed6747a5c9bf85fed877bae
+
++ cd /kaggle/temp && TORCH_CUDA_ARCH_LIST=7.5 python -c 'from gsplat.cuda._backend import _C; print(chr(106)+chr(105)+chr(116)+" ok")'
+gsplat: CUDA extension has been set up successfully in 319.34 seconds.
+jit ok
+
+ENV {"gpus": ["Tesla T4", "Tesla T4"], "torch": "2.11.0+cu130", "cuda": "13.0", "gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae", "gsplat_tag": "v1.5.3", "driver": ["580.178.04"]}
+fetching room 629 files
+fetching counter 487 files
+job room_a gpu 0 rc 0 ng trajectory:  95%|█████████▌| 285/300 [01:14<00:06,  2.27it/s][A
+
+Rendering trajectory:  95%|█████████▌| 286/300 [01:15<00:05,  2.59it/s][A
+
+Rendering trajectory:  96%|█████████▌| 287/300 [01:15<00:04,  2.66it/s][A
+
+Rendering trajectory:  96%|█████████▌| 288/300 [01:15<00:04,  2.86it/s][A
+
+Rendering trajectory:  96%|█████████▋| 289/300 [01:16<00:03,  3.07it/s][A
+
+Rendering trajectory:  97%|█████████▋| 290/300 [01:16<00:03,  2.77it/s][A
+
+Rendering trajectory:  97%|█████████▋| 291/300 [01:16<00:03,  2.73it/s][A
+
+Rendering trajectory:  97%|█████████▋| 292/300 [01:17<00:02,  2.68it/s][A
+
+Rendering trajectory:  98%|█████████▊| 293/300 [01:17<00:02,  2.60it/s][A
+
+Rendering trajectory:  98%|█████████▊| 294/300 [01:18<00:02,  2.62it/s][A
+
+Rendering trajectory:  98%|█████████▊| 295/300 [01:18<00:01,  2.69it/s][A
+
+Rendering trajectory:  99%|█████████▊| 296/300 [01:18<00:01,  2.50it/s][A
+
+Rendering trajectory:  99%|█████████▉| 297/300 [01:19<00:01,  2.42it/s][A
+
+Rendering trajectory:  99%|█████████▉| 298/300 [01:19<00:00,  2.44it/s][A
+
+Rendering trajectory: 100%|█████████▉| 299/300 [01:20<00:00,  2.46it/s][A
+
+Rendering trajectory: 100%|██████████| 300/300 [01:20<00:00,  2.58it/s][A
+Rendering trajectory: 100%|██████████| 300/300 [01:20<00:00,  3.73it/s]
+
+loss=0.026| sh degree=3| : 100%|██████████| 7000/7000 [13:41<00:00, 36.84s/it]
+loss=0.026| sh degree=3| : 100%|██████████| 7000/7000 [13:41<00:00,  8.53it/s]
+Video saved to /kaggle/temp/runs/room_a/videos/traj_6999.mp4
+
+job done {"name": "room_a", "scene": "room", "seed": 0, "steps": 7000, "rc": 0, "gpu_index": 0, "gpu": "Tesla T4", "seconds": 1118.5, "env_torch": "2.11.0+cu130", "env_cuda": "13.0", "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae", "env_gsplat_tag": "v1.5.3", "env_driver": ["580.178.04"], "psnr": 30.41023826599121, "ssim": 0.9129572510719299, "lpips": 0.22979556024074554, "ellipse_time": 0.01521442486689641, "num_GS": 1019063, "param_sha256": "ea803b3ef8dc8a1e7443110f603fde5b532b7ff82dfe8a49851c13e3ee8e7705", "n_gaussians": 1019063}
+job room_b gpu 1 rc 0 ng trajectory:  95%|█████████▌| 285/300 [01:29<00:04,  3.32it/s][A
+
+Rendering trajectory:  95%|█████████▌| 286/300 [01:29<00:04,  3.02it/s][A
+
+Rendering trajectory:  96%|█████████▌| 287/300 [01:29<00:04,  3.11it/s][A
+
+Rendering trajectory:  96%|█████████▌| 288/300 [01:30<00:03,  3.23it/s][A
+
+Rendering trajectory:  96%|█████████▋| 289/300 [01:30<00:03,  3.50it/s][A
+
+Rendering trajectory:  97%|█████████▋| 290/300 [01:30<00:02,  3.64it/s][A
+
+Rendering trajectory:  97%|█████████▋| 291/300 [01:31<00:02,  3.45it/s][A
+
+Rendering trajectory:  97%|█████████▋| 292/300 [01:31<00:02,  3.33it/s][A
+
+Rendering trajectory:  98%|█████████▊| 293/300 [01:31<00:02,  3.30it/s][A
+
+Rendering trajectory:  98%|█████████▊| 294/300 [01:32<00:01,  3.15it/s][A
+
+Rendering trajectory:  98%|█████████▊| 295/300 [01:32<00:01,  3.18it/s][A
+
+Rendering trajectory:  99%|█████████▊| 296/300 [01:32<00:01,  3.14it/s][A
+
+Rendering trajectory:  99%|█████████▉| 297/300 [01:33<00:00,  3.05it/s][A
+
+Rendering trajectory:  99%|█████████▉| 298/300 [01:33<00:00,  3.06it/s][A
+
+Rendering trajectory: 100%|█████████▉| 299/300 [01:33<00:00,  3.46it/s][A
+
+Rendering trajectory: 100%|██████████| 300/300 [01:33<00:00,  3.56it/s][A
+Rendering trajectory: 100%|██████████| 300/300 [01:33<00:00,  3.20it/s]
+
+loss=0.026| sh degree=3| : 100%|██████████| 7000/7000 [13:46<00:00, 37.04s/it]
+loss=0.026| sh degree=3| : 100%|██████████| 7000/7000 [13:46<00:00,  8.47it/s]
+Video saved to /kaggle/temp/runs/room_b/videos/traj_6999.mp4
+
+job done {"name": "room_b", "scene": "room", "seed": 0, "steps": 7000, "rc": 0, "gpu_index": 1, "gpu": "Tesla T4", "seconds": 1121.2, "env_torch": "2.11.0+cu130", "env_cuda": "13.0", "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae", "env_gsplat_tag": "v1.5.3", "env_driver": ["580.178.04"], "psnr": 30.340150833129883, "ssim": 0.912464439868927, "lpips": 0.22978626191616058, "ellipse_time": 0.016145351605537612, "num_GS": 1014787, "param_sha256": "c41b8ca56e15e1b3efd91b0b601119b5b01be0ac23892fd573a67d1187a6e377", "n_gaussians": 1014787}
+job counter_a gpu 0 rc 0 trajectory:  93%|█████████▎| 214/229 [00:55<00:06,  2.49it/s][A
+
+Rendering trajectory:  94%|█████████▍| 215/229 [00:56<00:05,  2.46it/s][A
+
+Rendering trajectory:  94%|█████████▍| 216/229 [00:56<00:05,  2.47it/s][A
+
+Rendering trajectory:  95%|█████████▍| 217/229 [00:57<00:04,  2.46it/s][A
+
+Rendering trajectory:  95%|█████████▌| 218/229 [00:57<00:04,  2.63it/s][A
+
+Rendering trajectory:  96%|█████████▌| 219/229 [00:57<00:03,  2.72it/s][A
+
+Rendering trajectory:  96%|█████████▌| 220/229 [00:58<00:03,  2.61it/s][A
+
+Rendering trajectory:  97%|█████████▋| 221/229 [00:58<00:03,  2.53it/s][A
+
+Rendering trajectory:  97%|█████████▋| 222/229 [00:58<00:02,  2.50it/s][A
+
+Rendering trajectory:  97%|█████████▋| 223/229 [00:59<00:02,  2.60it/s][A
+
+Rendering trajectory:  98%|█████████▊| 224/229 [00:59<00:01,  2.65it/s][A
+
+Rendering trajectory:  98%|█████████▊| 225/229 [01:00<00:01,  2.49it/s][A
+
+Rendering trajectory:  99%|█████████▊| 226/229 [01:00<00:01,  2.73it/s][A
+
+Rendering trajectory:  99%|█████████▉| 227/229 [01:00<00:00,  2.65it/s][A
+
+Rendering trajectory: 100%|█████████▉| 228/229 [01:01<00:00,  2.55it/s][A
+
+Rendering trajectory: 100%|██████████| 229/229 [01:01<00:00,  2.52it/s][A
+Rendering trajectory: 100%|██████████| 229/229 [01:01<00:00,  3.71it/s]
+
+loss=0.028| sh degree=3| : 100%|██████████| 7000/7000 [13:17<00:00, 28.76s/it]
+loss=0.028| sh degree=3| : 100%|██████████| 7000/7000 [13:17<00:00,  8.78it/s]
+Video saved to /kaggle/temp/runs/counter_a/videos/traj_6999.mp4
+
+job done {"name": "counter_a", "scene": "counter", "seed": 0, "steps": 7000, "rc": 0, "gpu_index": 0, "gpu": "Tesla T4", "seconds": 1027.6, "env_torch": "2.11.0+cu130", "env_cuda": "13.0", "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae", "env_gsplat_tag": "v1.5.3", "env_driver": ["580.178.04"], "psnr": 27.673044204711914, "ssim": 0.8964057564735413, "lpips": 0.215905100107193, "ellipse_time": 0.015721742312113443, "num_GS": 872996, "param_sha256": "2f268318ba33a458c1554db57c108da92c5d6d2d2358cc7026a075165a14de7b", "n_gaussians": 872996}
+job counter_b gpu 1 rc 0 trajectory:  93%|█████████▎| 214/229 [01:08<00:03,  4.10it/s][A
+
+Rendering trajectory:  94%|█████████▍| 215/229 [01:08<00:03,  4.36it/s][A
+
+Rendering trajectory:  94%|█████████▍| 216/229 [01:08<00:03,  3.78it/s][A
+
+Rendering trajectory:  95%|█████████▍| 217/229 [01:09<00:03,  3.68it/s][A
+
+Rendering trajectory:  95%|█████████▌| 218/229 [01:09<00:02,  3.84it/s][A
+
+Rendering trajectory:  96%|█████████▌| 219/229 [01:09<00:02,  3.72it/s][A
+
+Rendering trajectory:  96%|█████████▌| 220/229 [01:09<00:02,  3.62it/s][A
+
+Rendering trajectory:  97%|█████████▋| 221/229 [01:10<00:02,  3.45it/s][A
+
+Rendering trajectory:  97%|█████████▋| 222/229 [01:10<00:02,  3.26it/s][A
+
+Rendering trajectory:  97%|█████████▋| 223/229 [01:10<00:01,  3.20it/s][A
+
+Rendering trajectory:  98%|█████████▊| 224/229 [01:11<00:01,  3.10it/s][A
+
+Rendering trajectory:  98%|█████████▊| 225/229 [01:11<00:01,  3.01it/s][A
+
+Rendering trajectory:  99%|█████████▊| 226/229 [01:12<00:01,  2.81it/s][A
+
+Rendering trajectory:  99%|█████████▉| 227/229 [01:12<00:00,  2.76it/s][A
+
+Rendering trajectory: 100%|█████████▉| 228/229 [01:12<00:00,  2.73it/s][A
+
+Rendering trajectory: 100%|██████████| 229/229 [01:13<00:00,  2.76it/s][A
+Rendering trajectory: 100%|██████████| 229/229 [01:13<00:00,  3.13it/s]
+
+loss=0.028| sh degree=3| : 100%|██████████| 7000/7000 [13:27<00:00, 29.73s/it]
+loss=0.028| sh degree=3| : 100%|██████████| 7000/7000 [13:27<00:00,  8.67it/s]
+Video saved to /kaggle/temp/runs/counter_b/videos/traj_6999.mp4
+
+job done {"name": "counter_b", "scene": "counter", "seed": 0, "steps": 7000, "rc": 0, "gpu_index": 1, "gpu": "Tesla T4", "seconds": 1030.6, "env_torch": "2.11.0+cu130", "env_cuda": "13.0", "env_gsplat_commit": "937e29912570c372bed6747a5c9bf85fed877bae", "env_gsplat_tag": "v1.5.3", "env_driver": ["580.178.04"], "psnr": 27.486251831054688, "ssim": 0.8950802087783813, "lpips": 0.2160041332244873, "ellipse_time": 0.01656175454457601, "num_GS": 876626, "param_sha256": "cc655b74f73249e4c64d0d4098cd5d5f1e436469062cbce7bcbeea9d194dd07e", "n_gaussians": 876626}
+COMPARE {"room_a,room_b": {"jobs": "room_a,room_b", "bitwise_identical_all": false, "tensors": {"means": {"shape": [1019063, 3], "identical": false}, "opacities": {"shape": [1019063], "identical": false}, "quats": {"shape": [1019063, 4], "identical": false}, "scales": {"shape": [1019063, 3], "identical": false}, "sh0": {"shape": [1019063, 1, 3], "identical": false}, "shN": {"shape": [1019063, 15, 3], "identical": false}}}, "counter_a,counter_b": {"jobs": "counter_a,counter_b", "bitwise_identical_all": false, "tensors": {"means": {"shape": [872996, 3], "identical": false}, "opacities": {"shape": [872996], "identical": false}, "quats": {"shape": [872996, 4], "identical": false}, "scales": {"shape": [872996, 3], "identical": false}, "sh0": {"shape": [872996, 1, 3], "identical": false}, "shN": {"shape": [872996, 15, 3], "identical": false}}}}
+end 14:12:09

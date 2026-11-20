@@ -41,14 +41,16 @@ def sh(c, check=True, env=None):
 
 say("start", time.strftime("%H:%M:%S"))
 sh("nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; python -c 'import torch;print(torch.__version__, torch.version.cuda)'; df -h /kaggle/working | tail -1; nvcc --version | tail -2")
+sh("pip uninstall -y -q datasets", check=False)
 sh("pip install -q remotezip tyro viser 'imageio[ffmpeg]' scikit-learn tensorly piexif 'torchmetrics[image]' lpips opencv-python-headless tensorboard pyyaml matplotlib ninja scipy splines")
 sh("pip install -q --no-build-isolation git+https://github.com/rmbrualla/pycolmap@cc7ea4b7301720ac29287dbe450952511b32125e git+https://github.com/nerfstudio-project/nerfview@4538024fe0d15fd1a0e4d760f3695fc44ca72787", check=False)
+sh("sed -i 's/np.uint64(-1)/np.uint64(2**64-1)/g' $(pip show pycolmap | sed -n 's/^Location: //p')/pycolmap/*.py", check=False)   # the pycolmap fork breaks under numpy 2
 os.environ["TORCH_CUDA_ARCH_LIST"] = "7.5"
 os.environ["MAX_JOBS"] = "4"
 sh("pip install -q --no-build-isolation git+https://github.com/rahul-goel/fused-ssim@328dc9836f513d00c4b5bc38fe30478b4435cbb5 git+https://github.com/harry7557558/fused-bilagrid@90f9788e57d3545e3a033c1038bb9986549632fe", check=False)
 if not os.path.isdir(TMP + "/gsplat"):
     sh(f"cd {TMP} && git clone -q https://github.com/nerfstudio-project/gsplat.git && cd gsplat && git checkout -q {COMMIT}")
-sh(f"cd {TMP}/gsplat && git log -1 --format=%H && BUILD_NO_CUDA=1 pip install -q --no-build-isolation -e .")
+sh(f"cd {TMP}/gsplat && git submodule update --init --recursive && git log -1 --format=%H && BUILD_NO_CUDA=1 pip install -q --no-build-isolation -e .")
 T = TMP + "/gsplat/examples/simple_trainer.py"
 src = open(T).read()
 if "seed: int" not in src:   # the only code change: a seed field (the trainer hard codes 42)
@@ -75,6 +77,7 @@ def tensors(path):
     sp = ck["splats"]
     return {k: v.detach().cpu() for k, v in sp.items()}
 
+sh("cd /kaggle/temp && TORCH_CUDA_ARCH_LIST=7.5 python -c 'from gsplat.cuda._backend import _C; print(chr(106)+chr(105)+chr(116)+\" ok\")'", check=False)
 import concurrent.futures as cf, queue, threading
 import torch
 NGPU = max(1, torch.cuda.device_count())
@@ -117,7 +120,7 @@ def run_job(j):
                 h.update(tn[k].contiguous().numpy().tobytes())
             rec["param_sha256"] = h.hexdigest()
             rec["n_gaussians"] = int(tn["means"].shape[0])
-            if COMPARE and j["name"] in COMPARE.split(","):
+            if COMPARE and j["name"] in COMPARE.replace(";", ",").split(","):
                 ck_of[j["name"]] = tn
             else:
                 os.remove(ckp)
@@ -132,19 +135,25 @@ def run_job(j):
 
 with cf.ThreadPoolExecutor(max_workers=NGPU) as ex:
     list(ex.map(run_job, JOBS))
-if COMPARE and len(ck_of) == 2:
-    a, b = [ck_of[n] for n in COMPARE.split(",")]
-    cmp = {"jobs": COMPARE, "bitwise_identical_all": True, "tensors": {}}
-    for k in a:
-        eq = a[k].shape == b[k].shape and bool(torch.equal(a[k], b[k]))
-        e = {"shape": list(a[k].shape), "identical": eq}
-        if not eq and a[k].shape == b[k].shape:
-            d = (a[k].double() - b[k].double()).abs()
-            e.update({"n_diff": int((a[k] != b[k]).sum()), "numel": a[k].numel(), "max_abs_diff": float(d.max())})
-        cmp["tensors"][k] = e
-        cmp["bitwise_identical_all"] &= eq
-    json.dump(cmp, open(OUT + "/compare.json", "w"), indent=1)
-    say("COMPARE", json.dumps(cmp))
+if COMPARE:
+    allc = {}
+    for pair in COMPARE.split(";"):
+        n1, n2 = pair.split(",")
+        if n1 not in ck_of or n2 not in ck_of:
+            continue
+        a, b = ck_of[n1], ck_of[n2]
+        cmp = {"jobs": pair, "bitwise_identical_all": True, "tensors": {}}
+        for k in a:
+            eq = a[k].shape == b[k].shape and bool(torch.equal(a[k], b[k]))
+            e = {"shape": list(a[k].shape), "identical": eq}
+            if not eq and a[k].shape == b[k].shape:
+                d = (a[k].double() - b[k].double()).abs()
+                e.update({"n_diff": int((a[k] != b[k]).sum()), "numel": a[k].numel(), "max_abs_diff": float(d.max())})
+            cmp["tensors"][k] = e
+            cmp["bitwise_identical_all"] &= eq
+        allc[pair] = cmp
+    json.dump(allc, open(OUT + "/compare.json", "w"), indent=1)
+    say("COMPARE", json.dumps(allc))
 say("end", time.strftime("%H:%M:%S"))
 '''
 
