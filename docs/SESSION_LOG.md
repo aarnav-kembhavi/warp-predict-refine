@@ -975,3 +975,12 @@ not guessed.
 
 Constraints: no push, `main` untouched, no gate signed, Kaggle datasets private, credentials never printed or committed,
 every number from a run directory.
+
+### Gate 1 Day 0a: deterministic backward options (read from the code, shallow clones at the commits below, 2026-11-21)
+
+Commits read: gsplat `512d366` (2026-09-19), original 3DGS `54c035f` with its rasterizer `diff-gaussian-rasterization` `59f5f77`, LiteGS `004b952`, Faster-GS `4f8e186`.
+- **gsplat:** no deterministic option. `grep -i determinis` finds only unrelated comments (a sort in `Intersect.cpp:763`, test and sensor code). The backward kernels accumulate gradients with float `atomicAdd_system` into global buffers: `RasterizeToPixels3DGSSerialBatchBwd.cu:300-319` (rgb, conic, xy, xy-abs, opacity), `ProjectionEWA3DGSFused.cu:632-634` (viewmats) after `warpSum` reductions of mean, covariance, quat and scale. The reference trainer hard codes `set_random_seed(42 + local_rank)` (`examples/simple_trainer.py:391`), there is no seed argument and no `torch.use_deterministic_algorithms`.
+- **original 3DGS** (`diff-gaussian-rasterization/cuda_rasterizer/backward.cu`): float `atomicAdd` of dL_dcolors, dL_dmean2D, dL_dconic2D, dL_dopacity (lines 523-554). No determinism option.
+- **LiteGS:** float `atomicAdd` in `litegs/submodules/gaussian_raster/raster.cu` (lines 297-298, 804) and in compaction; no determinism option found by grep.
+- **Faster-GS:** float `atomicAdd` of grad_mean2d, grad_conic, grad_opacity in `FasterGSCudaBackend/.../kernels_backward.cuh:510-520`; no determinism option found.
+So none of the four offers a deterministic backward; all rely on float atomics, whose summation order is not fixed. (Not verified: whether pip releases differ from these commits.)

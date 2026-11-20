@@ -1,0 +1,163 @@
+"""Push a Kaggle GPU kernel that trains gsplat (reference trainer examples/simple_trainer.py) on Mip-NeRF 360 scenes.
+Preregistered in docs/SESSION_LOG.md (Gate 1, 3DGS noise floor). Credentials come from .env via kaggle_launch (never printed).
+
+  python scripts/kaggle_3dgs.py push --account 1 --name g1-day0 --jobs '[{"name":"a","scene":"bonsai","seed":0,"steps":7000}, ...]' [--compare a,b]
+
+Each job: gsplat trainer with data_factor 2, test_every 8, lpips vgg, default strategy, the seed given (the trainer hard codes
+seed 42; the only code change is a `seed` config field, applied by sed in the kernel). Only the scene's images_2 and sparse
+files are fetched from the public 360_v2.zip by HTTP range requests. Per job the kernel writes metrics, the sha256 of the final
+parameters and the training time to /kaggle/working/out/results.json; with --compare it also compares the final parameter
+tensors of two jobs bitwise.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kaggle_launch as KL  # noqa: E402
+
+GSPLAT_COMMIT = "512d366b67073d77ca099ede742683c165dfc23b"
+
+KERNEL = r'''
+import hashlib, json, os, subprocess, sys, time
+W = "/kaggle/working"; OUT = W + "/out"; os.makedirs(OUT, exist_ok=True)
+JOBS = json.loads(r"""__JOBS__""")
+COMPARE = "__COMPARE__"
+COMMIT = "__COMMIT__"
+URL = "https://storage.googleapis.com/gresearch/refraw360/360_v2.zip"
+LOG = open(OUT + "/kernel.log", "a")
+
+def say(*a):
+    s = " ".join(str(x) for x in a); print(s, flush=True); LOG.write(s + "\n"); LOG.flush()
+
+def sh(c, check=True, env=None):
+    say("+", c)
+    r = subprocess.run(c, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+    say(r.stdout[-3500:])
+    if check and r.returncode:
+        raise SystemExit(f"failed: {c} rc={r.returncode}")
+    return r
+
+say("start", time.strftime("%H:%M:%S"))
+sh("nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; python -c 'import torch;print(torch.__version__, torch.version.cuda)'; df -h /kaggle/working | tail -1; nvcc --version | tail -2")
+sh("pip install -q remotezip pycolmap tyro viser 'imageio[ffmpeg]' scikit-learn tensorly piexif torchmetrics lpips opencv-python-headless tensorboard pyyaml matplotlib ninja scipy")
+sh("pip install -q --no-build-isolation git+https://github.com/rahul-goel/fused-ssim@a7c48d6dd7ac6dc39a7958c7c4452e0b10418f38 git+https://github.com/harry7557558/fused-bilagrid@49f0ef06c9f81810fb9b5dd9027cf1844950cc16", check=False)
+sh("pip install -q git+https://github.com/nerfstudio-project/nerfview@4538024fe0d15fd1a0e4d760f3695fc44ca72787", check=False)
+if not os.path.isdir(W + "/gsplat"):
+    sh(f"cd {W} && git clone -q https://github.com/nerfstudio-project/gsplat.git && cd gsplat && git checkout -q {COMMIT}")
+sh(f"cd {W}/gsplat && git log -1 --format=%H && pip install -q --no-build-isolation -e .")
+T = W + "/gsplat/examples/simple_trainer.py"
+src = open(T).read()
+if "seed: int" not in src:   # the only code change: a seed field (the trainer hard codes 42)
+    src = src.replace("    disable_viewer: bool = False", "    disable_viewer: bool = False\n    seed: int = 42", 1)
+    assert "set_random_seed(42 + local_rank)" in src
+    src = src.replace("set_random_seed(42 + local_rank)", "set_random_seed(cfg.seed + local_rank)")
+    open(T, "w").write(src)
+os.environ["TORCH_CUDA_ARCH_LIST"] = "7.5"
+os.environ["MAX_JOBS"] = "4"
+
+def fetch(scene):
+    d = f"{W}/data/{scene}"
+    if os.path.isdir(d + "/sparse"):
+        return d
+    from remotezip import RemoteZip
+    with RemoteZip(URL) as z:
+        names = [n for n in z.namelist() if n.startswith(f"{scene}/images_2/") or n.startswith(f"{scene}/sparse/")]
+        say("fetching", scene, len(names), "files")
+        for n in names:
+            if not n.endswith("/"):
+                z.extract(n, W + "/data")
+    os.makedirs(d + "/images", exist_ok=True)       # the parser lists the full resolution folder for names only
+    for f in os.listdir(d + "/images_2"):
+        open(d + "/images/" + f, "wb").close()
+    return d
+
+def tensors(path):
+    import torch
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    sp = ck["splats"]
+    return {k: v.detach().cpu() for k, v in sp.items()}
+
+res = []
+ck_of = {}
+for j in JOBS:
+    t0 = time.time()
+    d = fetch(j["scene"])
+    rd = f"{W}/runs/{j['name']}"
+    os.makedirs(rd, exist_ok=True)
+    steps = int(j["steps"])
+    cmd = (f"cd {W}/gsplat/examples && python simple_trainer.py default --data-dir {d} --data-factor 2 --test-every 8 "
+           f"--result-dir {rd} --max-steps {steps} --eval-steps {steps} --save-steps {steps} --disable-viewer "
+           f"--lpips-net vgg --seed {int(j['seed'])}")
+    r = sh(cmd, check=False)
+    rec = {"name": j["name"], "scene": j["scene"], "seed": j["seed"], "steps": steps, "rc": r.returncode,
+           "seconds": round(time.time() - t0, 1)}
+    try:
+        st = json.load(open(f"{rd}/stats/val_step{steps - 1:04d}.json"))
+        rec.update(st)
+        ckp = f"{rd}/ckpts/ckpt_{steps - 1}_rank0.pt"
+        tn = tensors(ckp)
+        h = hashlib.sha256()
+        for k in sorted(tn):
+            h.update(tn[k].contiguous().numpy().tobytes())
+        rec["param_sha256"] = h.hexdigest()
+        rec["n_gaussians"] = int(tn["means"].shape[0])
+        if COMPARE and j["name"] in COMPARE.split(","):
+            ck_of[j["name"]] = tn
+        else:
+            os.remove(ckp)
+    except Exception as e:
+        rec["error"] = repr(e)
+        say("job error", repr(e))
+    res.append(rec)
+    json.dump(res, open(OUT + "/results.json", "w"), indent=1)
+    say("job done", json.dumps(rec))
+if COMPARE and len(ck_of) == 2:
+    import torch
+    a, b = [ck_of[n] for n in COMPARE.split(",")]
+    cmp = {"jobs": COMPARE, "bitwise_identical_all": True, "tensors": {}}
+    for k in a:
+        eq = a[k].shape == b[k].shape and bool(torch.equal(a[k], b[k]))
+        e = {"shape": list(a[k].shape), "identical": eq}
+        if not eq and a[k].shape == b[k].shape:
+            d = (a[k].double() - b[k].double()).abs()
+            e.update({"n_diff": int((a[k] != b[k]).sum()), "numel": a[k].numel(), "max_abs_diff": float(d.max())})
+        cmp["tensors"][k] = e
+        cmp["bitwise_identical_all"] &= eq
+    json.dump(cmp, open(OUT + "/compare.json", "w"), indent=1)
+    say("COMPARE", json.dumps(cmp))
+say("end", time.strftime("%H:%M:%S"))
+'''
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("action", choices=["push"])
+    ap.add_argument("--account", type=int, required=True)
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--jobs", required=True, help="JSON list of {name, scene, seed, steps}")
+    ap.add_argument("--compare", default="", help="two job names whose final parameters are compared bitwise")
+    ap.add_argument("--no-gpu", action="store_true")
+    a = ap.parse_args()
+    jobs = json.loads(a.jobs)
+    user, _ = KL.creds(a.account)
+    slug = f"wpr-{a.name}".replace("_", "-").lower()
+    d = KL.REPO / "data" / "kaggle" / "kernels" / f"{a.account}_{slug}"
+    d.mkdir(parents=True, exist_ok=True)
+    script = (KERNEL.replace("__JOBS__", json.dumps(jobs)).replace("__COMPARE__", a.compare)
+              .replace("__COMMIT__", GSPLAT_COMMIT))
+    compile(script, "run.py", "exec")   # syntax check of the generated kernel
+    (d / "run.py").write_text(script, encoding="utf-8")
+    (d / "kernel-metadata.json").write_text(json.dumps({
+        "id": f"{user}/{slug}", "title": slug, "code_file": "run.py", "language": "python", "kernel_type": "script",
+        "is_private": True, "enable_gpu": not a.no_gpu, "enable_internet": True,
+        **({} if a.no_gpu else {"machine_shape": "NvidiaTeslaT4"}),
+        "dataset_sources": [], "competition_sources": [], "kernel_sources": []}, indent=1))
+    r = KL.kaggle(a.account, "kernels", "push", "-p", str(d))
+    print((r.stdout + r.stderr).strip()[-1500:])
+    sys.exit(r.returncode)
+
+
+if __name__ == "__main__":
+    main()
