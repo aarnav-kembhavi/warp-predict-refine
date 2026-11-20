@@ -8,7 +8,7 @@ metallic replicated to 3 channels, irradiance = None (the pipeline passes zero l
 The model is per frame (no history): every frame draws its own noise, generator seed frame_seed(seed, t), seeds 0 and 1.
 Output: runs/rgbx/<traj>/seed{0,1}_img/%05d.png (8 bit display encoded), same layout as data/gdec so
 scripts/gate_a_demod.py reads it unchanged. Skips frames already present (resume).
-Needs: diffusers==0.20.0, transformers==4.40.2, huggingface-hub==0.25.0 (the pinned environment of the RGB<->X repo).
+Environment: the RGB<->X repo pins diffusers 0.20 but those pins do not build on Python 3.13 (Kaggle); the script patches one import and uses the installed diffusers.
 """
 import argparse, os, subprocess, sys, time, urllib.request
 from pathlib import Path
@@ -27,6 +27,12 @@ def fetch_code(dst="/tmp/rgbx_code"):
         p = Path(dst) / f
         if not p.exists():
             urllib.request.urlretrieve(RAW + f, p)
+    # the repo targets diffusers 0.20; with a modern diffusers only the randn_tensor import moved
+    q = Path(dst) / "pipeline_x2rgb.py"
+    src = q.read_text()
+    src = src.replace("from diffusers.utils import CONFIG_NAME, BaseOutput, deprecate, logging, randn_tensor",
+                      "from diffusers.utils import CONFIG_NAME, BaseOutput, deprecate, logging\nfrom diffusers.utils.torch_utils import randn_tensor")
+    q.write_text(src)
     sys.path.insert(0, dst)
 
 

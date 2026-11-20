@@ -12,7 +12,7 @@ Stage eval: for frame t the model sees history h_t = B0 output t-1 (same history
 Per frame and chain: flicker (valid pixels of the exact reprojection, own previous output warped), tLPIPS, quality
 ratio q = LPIPS(out ; raw_t) / seed_floor_t (preregistered G-M1 (c)), the same against B0_t (supplementary), mean LPIPS map over
 validity = 0 pixels (G-M1 (b)), and over the one pixel ring of valid pixels next to invalid ones (supplementary).
---accel: the ControlLoRA is merged into the UNet (the G-M2 winner, eager_fused); chains as above, results go to another run dir.
+--accel: merged ControlLoRA + channels_last + torch.compile(reduce-overhead) (the G-M2 winner, in-pipeline 1.39x); chains as above, results go to another run dir.
 """
 import argparse, json, sys
 import numpy as np
@@ -99,7 +99,9 @@ def stage_eval(fd, seq, conv, seed, sky, run_dir, ref_dir, T, accel):
     b0u8 = torch.from_numpy(np.load(ref_dir / "b0_frames_u8.npy")).to(dev)
     floors = np.load(ref_dir / "seed_floor.npy")
     if accel:
-        fd.pipe.fuse_lora()  # G-M2 accelerated UNet = merged ControlLoRA (eager_fused, see docs/MOVE1_RESULTS.md)
+        fd.pipe.fuse_lora()  # G-M2 accelerated UNet = merged ControlLoRA + channels_last + compile(reduce-overhead)
+        fd.unet.to(memory_format=torch.channels_last)
+        fd.unet.forward = torch.compile(fd.unet.forward, mode="reduce-overhead", fullgraph=False, dynamic=False)
     dec, tae = gdec(fd, DEC), taesd(fd)
     names = ["raw", *[f"taa{a}" for a in ALPHAS], *[f"gtaa_ref{a}" for a in ALPHAS], "gtaa_cuda0.1", "freeze", "blur"]
     state = {n: None for n in names}

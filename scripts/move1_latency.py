@@ -10,7 +10,7 @@ Configurations (name: steps, decoder, post processing, UNet):
   k3_ft_taa       + plain TAA (alpha 0.1, reference reprojection of the pipeline: PyTorch)
   k3_ft_gtaa_ref  + GTAA, PyTorch reference (reference reproject + clamp/blend)
   k3_ft_gtaa_cuda + GTAA, fused CUDA kernel
-  full_stack      k3_ft + GTAA CUDA + accelerated UNet (ControlLoRA merged; irreversible so these run last)
+  full_stack      k3_ft + GTAA CUDA + accelerated UNet (ControlLoRA merged + channels_last + torch.compile reduce-overhead; irreversible so it runs last)
 Stages: gbuffer_prep, controlnet, unet, scheduler, vae_encode, vae_decode, reprojection (PyTorch warp), gtaa (blend or fused
 kernel; the fused kernel does its own reprojection inside, so its `reprojection` is 0), noise_init, taa.
 """
@@ -97,8 +97,10 @@ def main():
     warm, out = 20, {"gpu": gpu, "torch": torch.__version__, "trajectory": "fast_turn", "variants": {}}
     ops.ext()  # build/load before timing
     for v in VARIANTS:
-        if v.get("accel"):
+        if v.get("accel"):  # G-M2 winner: merged LoRA + channels_last + torch.compile(reduce-overhead); irreversible, so last
             fd.pipe.fuse_lora()
+            fd.unet.to(memory_format=torch.channels_last)
+            fd.unet.forward = torch.compile(fd.unet.forward, mode="reduce-overhead", fullgraph=False, dynamic=False)
         secs = run_variant(fd, seq, conv, v, cfg["seed"], StageTimer(enabled=False))
         timed = secs[warm:]
         assert len(timed) >= 100
