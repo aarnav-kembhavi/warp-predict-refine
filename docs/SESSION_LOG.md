@@ -984,3 +984,29 @@ Commits read: gsplat `512d366` (2026-09-19), original 3DGS `54c035f` with its ra
 - **LiteGS:** float `atomicAdd` in `litegs/submodules/gaussian_raster/raster.cu` (lines 297-298, 804) and in compaction; no determinism option found by grep.
 - **Faster-GS:** float `atomicAdd` of grad_mean2d, grad_conic, grad_opacity in `FasterGSCudaBackend/.../kernels_backward.cuh:510-520`; no determinism option found.
 So none of the four offers a deterministic backward; all rely on float atomics, whose summation order is not fixed. (Not verified: whether pip releases differ from these commits.)
+
+
+## 2026-11-21 3DGS noise floor: QUICK PILOT, PREREGISTRATION (branch exp/gs-noise-floor; supersedes the Gate 1 plan above for now)
+
+The human replaced Gate 1 by a quick "is it promising" check. The 30k Gate 1 is NOT run unless this pilot is promising. The
+Kaggle day-0 kernel on bonsai (started under the Gate 1 plan) errored; its fix is part of this pilot, not a result.
+
+**Step 0.** (a) Deterministic backward options in gsplat, original 3DGS, LiteGS, Faster-GS: done, see Day 0a above (none; all float atomics).
+(b) gsplat installed locally in WSL (3070) and in a Kaggle T4 kernel; scenes Mip-NeRF 360 room and counter, `images_2`
+(the standard indoor data factor 2), every 8th image held out. (c) Bitwise test: room twice with the same seed on the local 3070,
+7000 iterations, final Gaussian parameters compared bitwise (all tensors in the checkpoint); counter twice on Kaggle T4.
+Report identical or not and the Gaussian counts. If identical on both, stop and find why; no Step 1.
+
+**Step 1 (only if not identical).** Local 3070: room, 10 runs fixed seed 0 + 10 runs seeds 1..10, 7000 iterations, one run at a time,
+local memory guard (stop if Windows free < 4 GB). Kaggle T4: counter, same 10 + 10, split across the three accounts, two trainings
+at once if a kernel has two T4s. GPU types are never mixed within a scene. With every run: GPU name, driver, CUDA, torch and gsplat
+versions. Per run: test PSNR, SSIM, LPIPS (LPIPS-VGG) at step 7000 and the final Gaussian count. gsplat reference trainer, default
+strategy and hyperparameters, one change: a `seed` config field (the trainer hard codes 42).
+
+**Promising criteria (per scene, fixed now):** (1) seed-to-seed PSNR std (10 runs, ddof = 1) >= 0.1 dB, and (2) fixed-seed std /
+seed std >= 0.5. Reported per scene with a bootstrap 95% interval (2000 resamples of the runs within each condition, ratio
+recomputed), plus the spread (std, min, max) of the Gaussian count. "Promising" means BOTH scenes meet BOTH criteria. It decides only
+whether the full 30k Gate 1 is run. A run that crashes is repeated once (same seed); after a second failure the scene keeps fewer
+runs and says so. No run is dropped as an outlier; nothing is tuned after seeing results.
+
+Rules: no questions, decisions logged, 2 attempts per step, no push, `main` untouched.
