@@ -94,12 +94,20 @@ def main():
         r = {}
         try:
             t0 = time.time()
+            torch._dynamo.reset()
+            fd.unet.forward = orig_forward
+            if name != "eager" and "fused" in name and not getattr(fd, "_fused", False):
+                fd.pipe.fuse_lora(); fd._fused = True
             if name == "eager":
                 pass
-            elif name in ("compile_default", "compile_ro", "compile_ro_fused"):
-                if name.endswith("fused"):
-                    fd.pipe.fuse_lora()
-                mode = "default" if name == "compile_default" else "reduce-overhead"
+            elif name == "eager_fused":
+                pass
+            elif name.startswith("compile"):
+                mode = {"compile_default": "default", "compile_ro": "reduce-overhead", "compile_ro_fused": "reduce-overhead",
+                        "compile_default_fused": "default", "compile_mat_fused": "max-autotune-no-cudagraphs",
+                        "compile_ro_fused_cl": "reduce-overhead"}[name]
+                if name.endswith("_cl"):
+                    fd.unet.to(memory_format=torch.channels_last)
                 fd.unet.forward = torch.compile(orig_forward, mode=mode, fullgraph=False, dynamic=False)
             else:
                 raise ValueError(name)
