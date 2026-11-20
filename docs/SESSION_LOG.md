@@ -881,3 +881,54 @@ not replicated on a weak-test turn (fast_turn_b, mostly sky) and not replicated 
 Run `runs/kaggle/m2-oracle-st/runs/2026-11-19_222356_m2_oracle_bistro_ext_static` (static camera at the original eye, all frames Kaggle CPU). Seed floor median 0.052; R_k2 median 1.79, R_k3 0.56, R_k4 0.25; oracle k at 0.5x {2: 9, 3: 50, 4: 89, 6: 1}, 1x {2: 27, 3: 118, 4: 4}.
 **The ruler is invalid at every threshold on static**: FREEZE passes 15% / 65% / 93% of frames at 0.5x / 1x / 2x (a frozen frame is within the seed floor of the new output when nothing moves), BLUR 0% / 0% / 2%.
 So the oracle k distribution on static is reported but not interpreted; feature correlations are not meaningful with a fixed camera. Does not affect the verdict.
+
+
+## 2026-11-20 Gate A (albedo/shading pivot): PREREGISTRATION (committed before any computation)
+
+Plan: `docs/PIVOT_DEMOD.md`. Existing runs only; no new diffusion.
+
+**Data actually available (checked before writing this; this fixes what can be measured).**
+- Full 149-frame sequences exist for the three INDOOR trajectories only: `data/gdec/<traj>/seed{0,1}_img` (full-VAE decodes
+  of the stored k = 4 closed-loop latents, two seeds; 8-bit PNG, sRGB), with G-buffers in `data/seq/bistro_interior/<traj>`.
+- Seed0 vs seed1 there are two independent closed loops (their histories diverge), NOT same-history pairs. Same-history
+  pairs (B0 vs `alt`) exist only as a few stored JPEG frames per oracle run (`runs/kaggle/m2-oracle-*/runs/*/frames/`),
+  for indoor and outdoor, with no consecutive frames, so no flicker there.
+- **Outdoor has no stored sequence of model outputs**, so outdoor flicker, M2 flicker and M3 are NOT MEASURABLE on existing
+  runs. They are reported "not measured". Outdoor gets M1 and M2-seed only, on the stored same-history JPEG frames, as a
+  supplement that does not enter the pass rule.
+- G-buffer has no emissive channel, so nothing is excluded as emissive.
+
+**Decision scope.** The pass rule is evaluated on the three indoor trajectories (slow_forward, fast_turn, static) from
+`data/gdec`. Condition 1 holds on a trajectory if both medians are >= 0.5; Gate A condition 1 needs it on at least 2 of 3
+trajectories (same count as condition 2). Both conditions required. A pass is a pass INDOORS ONLY and is stated so.
+
+**Decomposition (linear colour).** O = sRGB-decoded output (IEC sRGB EOTF). A = (1 - metallic) * basecolor (linear, from
+the pack). Valid mask for all statistics: hit pixel (depth > 0, not sky), metallic <= 0.5, and for flicker also the exact
+reprojection valid mask (`reproject`, as `gdec_train.warp_table`). S_raw = clamp(O / max(A, 1e-3), 0, 4) per channel.
+S_low = G-buffer guided filter of S_raw: multi-channel guided filter (He et al.) with the 7-channel guide
+[log(1 + depth)/log(401), normal xyz, basecolor rgb] in [0, 1]-ish units, radius 8 px, eps 1e-3, box means normalised by
+the valid mask (masked pixels do not contribute), then clamped to [0, 4]. S_high = S_raw - S_low. R = O - A * S_raw.
+So O = A S_low + A S_high + R exactly. Components: C_low = A S_low, C_high = A S_high, C_R = R.
+
+**M1.** Per frame share = ||A S_low|| / ||O|| (L2 over valid pixels and channels). Median (p10, p90) per trajectory.
+
+**M2.** For a difference field d (seed: O_seed0 - O_seed1 of the same frame; flicker: O_t - warp(O_t-1), valid pixels) its
+components d_c are the same difference of each component (flicker: warped previous component). Share_c = <d_c, d> / <d, d>
+over valid pixels and channels (sums to 1 by construction; can be negative or above 1). Per frame, then median (p10, p90)
+per trajectory. Flicker frames t >= 2; seed frames all 149.
+
+**M3.** Per trajectory, on the seed0 sequence. Raw = seed0 output. Method: S_low_out_t = a S_low_t + (1 - a) clip(warp(S_low_out_t-1),
+mu - 1.5 sigma, mu + 1.5 sigma) where mu, sigma are the 3x3 neighbourhood mean and std of the current S_low_t, on valid
+pixels; elsewhere S_low_out_t = S_low_t; a in {0.1, 0.2, 0.4} (weight of the current frame). Output = A S_low_out + (O - A S_low)
+(exact A, UNFILTERED remainder R_M3 = O - A S_low, which contains S_high and R), converted to sRGB, clamped [0, 1]. Colour TAA:
+the existing one (`scripts/decoder_flicker_openloop.py`): out = valid (a img + (1 - a) warp(prev out)) + (1 - valid) img,
+a in {0.4, 0.2, 0.1}, in sRGB, no clamp. Metrics on sRGB, frames t >= 2: flicker = mean |out_t - warp(out_t-1)| on valid
+pixels (the method's own previous output); fidelity = LPIPS (AlexNet) between the method output and the raw output of
+the same frame (same seed). Raw point = (flicker of raw, LPIPS 0).
+**Dominance on a trajectory:** build the TAA curve from the points raw, 0.4, 0.2, 0.1 (linear interpolation in flicker).
+Each M3 point counts as dominating if its LPIPS is lower than the TAA curve's LPIPS at the M3 point's flicker; a point
+whose flicker is below all TAA flickers counts only if its LPIPS is <= the LPIPS of the TAA point of lowest flicker.
+M3 dominates on the trajectory if all three points dominate. Condition 2 needs at least 2 of 3 trajectories.
+
+**No tuning:** radius, eps, clamp factor, weights, masks and these rules are fixed; results are reported whatever they are.
+Failure writes a negative result into `docs/CLAIMS.md` and stops. Scripts: `scripts/gate_a_demod.py`; runs logged under `runs/`.
