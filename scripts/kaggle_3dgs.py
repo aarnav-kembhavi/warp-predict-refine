@@ -46,10 +46,10 @@ sh("pip install -q --no-build-isolation git+https://github.com/rmbrualla/pycolma
 os.environ["TORCH_CUDA_ARCH_LIST"] = "7.5"
 os.environ["MAX_JOBS"] = "4"
 sh("pip install -q --no-build-isolation git+https://github.com/rahul-goel/fused-ssim@328dc9836f513d00c4b5bc38fe30478b4435cbb5 git+https://github.com/harry7557558/fused-bilagrid@90f9788e57d3545e3a033c1038bb9986549632fe", check=False)
-if not os.path.isdir(W + "/gsplat"):
-    sh(f"cd {W} && git clone -q https://github.com/nerfstudio-project/gsplat.git && cd gsplat && git checkout -q {COMMIT}")
-sh(f"cd {W}/gsplat && git log -1 --format=%H && BUILD_NO_CUDA=1 pip install -q --no-build-isolation -e .")
-T = W + "/gsplat/examples/simple_trainer.py"
+if not os.path.isdir(TMP + "/gsplat"):
+    sh(f"cd {TMP} && git clone -q https://github.com/nerfstudio-project/gsplat.git && cd gsplat && git checkout -q {COMMIT}")
+sh(f"cd {TMP}/gsplat && git log -1 --format=%H && BUILD_NO_CUDA=1 pip install -q --no-build-isolation -e .")
+T = TMP + "/gsplat/examples/simple_trainer.py"
 src = open(T).read()
 if "seed: int" not in src:   # the only code change: a seed field (the trainer hard codes 42)
     src = src.replace("    disable_viewer: bool = False", "    disable_viewer: bool = False\n    seed: int = 42", 1)
@@ -99,7 +99,7 @@ def run_job(j):
         rd = f"{TMP}/runs/{j['name']}"
         os.makedirs(rd, exist_ok=True)
         steps = int(j["steps"])
-        cmd = (f"cd {W}/gsplat/examples && CUDA_VISIBLE_DEVICES={g} python simple_trainer.py default --data-dir {d} --data-factor 2 "
+        cmd = (f"cd {TMP}/gsplat/examples && CUDA_VISIBLE_DEVICES={g} python simple_trainer.py default --data-dir {d} --data-factor 2 "
                f"--test-every 8 --result-dir {rd} --max-steps {steps} --eval-steps {steps} --save-steps {steps} --disable-viewer "
                f"--lpips-net vgg --seed {int(j['seed'])}")
         r = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
