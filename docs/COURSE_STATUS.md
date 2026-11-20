@@ -1,7 +1,7 @@
-# COURSE_STATUS.md: course deliverables, what exists and who owns what (2026-11-19)
+# COURSE_STATUS.md: course deliverables, what exists and who owns what (refreshed 2026-11-20, tag results-v1)
 
-Read from the repository on 2026-11-19 (branches `main`, `exp/noise-transport`, `exp/measurement-v2`,
-`origin/track/e/core-evaluation-control`). Report only: no other track's work was done here.
+Re-read from the repository on 2026-11-20 (branches `main`, `exp/noise-transport`, `exp/measurement-v2`,
+`origin/track/e/core-evaluation-control`). Report only: no other track's work was done here and no `.cu` file was written. Checked: `git ls-files` on every local and remote branch lists no `.cu` file.
 Owners from TEAM_PLAN.md Section 2: **G** = Person 3 (geometry and kernels), **D** = Person 1
 (diffusion pipeline), **E** = Person 2 (evaluation and control).
 
@@ -16,7 +16,7 @@ Owners from TEAM_PLAN.md Section 2: **G** = Person 3 (geometry and kernels), **D
 | Binning: count pass, prefix sum, fill pass | **Missing** | | G |
 | Tile raster: edge functions, perspective correct barycentrics, z-buffer, attribute interpolation, bilinear texture lookup | **Missing** | | G |
 | G-buffer output in FrameDiffuser conventions | **Exists for Blender G-buffers** (`gbuffer_io.py`, conventions verified, `docs/CONVENTIONS.md`); not yet fed by a rasterizer | `src/wpr/raster/gbuffer_io.py`, `tests/test_gbuffer_io.py` | G |
-| Rasterizer unit tests (single triangle, overlap, near plane crossing, back facing) | **Missing** | | G |
+| Rasterizer unit tests (single triangle, overlap, near plane crossing, back facing) | **Missing** (existing tests cover camera, G-buffer I/O, reprojection, metrics, references, noise transport: `tests/`) | | G |
 | Blender reference check (IoU > 0.995, depth error, normal error) and Gate 1 | **Missing** (the Blender side exists: `scripts/blender_export_gbuffer.py`, unprojection check in each pack's `meta.json`) | | G |
 | Reprojection and validity (disocclusion) | **PyTorch reference exists**, 6 of 6 analytic tests pass; CUDA kernel missing | `src/wpr/reproject/reproject.py`, `tests/test_reproject.py` | G (reference written by D) |
 | Disocclusion analysis and geometry figures | **Partial**: validity reason codes and per frame fractions are logged in every Gate 3 / oracle run; no figure yet | `runs/*gate3*`, `runs/*m2_oracle*` | G figures, E data |
@@ -44,7 +44,7 @@ Owners from TEAM_PLAN.md Section 2: **G** = Person 3 (geometry and kernels), **D
 |---|---|---|
 | Ask the PAGP examiner whether a tile rasterizer, a reprojection kernel and a profiling study meet the bar (PLAN.md open question 1) | Not recorded anywhere in the repo | everyone |
 | `docs/INTERFACES.md` v1 agreed (OpenCV camera there, OpenGL in Phase 0 code) | Draft; Track E edited the feature section on their branch | G and E |
-| `docs/HARDWARE.md` entries for Persons 2 and 3 | Only Person 1's card recorded | E, G |
+| `docs/HARDWARE.md` entries for Persons 2 and 3 | Only Person 1's card recorded (Person 2 "to confirm", Person 3 "to report") | E, G |
 | CODEOWNERS handles for Persons 2 and 3 | Placeholder | Person 1 |
 
 ## Reading
@@ -53,3 +53,20 @@ The ML side (Tracks D and E) has far more evidence than the course side. **Every
 every PAGP kernel item belongs to Track G and none of it exists in the repository yet.** Without a
 rasterizer and at least the reprojection kernel, neither course's core deliverable can be submitted,
 whatever the research result. This is the most urgent team item, independent of the paper.
+
+## Added in measurement-v2 (what the evaluation track now has, for the report)
+
+| Item | Status | Where | Owner |
+|---|---|---|---|
+| Same-history evaluation protocol (seed floor, R_k, FREEZE and BLUR validity) | **Exists** | `src/wpr/eval/references.py`, `docs/EVAL_PROTOCOL.md`, `tests/test_references.py` | E (written on D's branch) |
+| Oracle step-count study, indoor and outdoor, with bootstrap CIs and a preregistered replication | **Exists** | `docs/CLAIMS.md`, `runs/kaggle/m2-oracle-*` | E |
+| Per-frame feature reductions | Exist in PyTorch (`references.frame_features`); Track E's `src/wpr/eval/features.py` is only on `origin/track/e/core-evaluation-control`, not merged. Per-frame controllers (`tests/test_controllers.py` on that branch) were not evaluated against the measurement-v2 ruler | E |
+| Analysis paper draft | **Draft** (red TODOs for related work, missing figures) | `paper/main.tex`, `docs/PAPER_OUTLINE.md` | D with E |
+| Evidence freeze | Tag `results-v1`; pull request to `main` open, not merged | GitHub | D |
+
+## Owners: open actions
+
+- **G (Person 3):** everything under CGVR and PAGP kernels above; nothing exists. Also the `HARDWARE.md` row.
+- **D (Person 1):** channels_last, SDPA, torch.compile, t(N) check at other N, Amdahl write-up (the N = 3 breakdown it needs now exists).
+- **E (Person 2):** merge or retire the Track E branch, `HARDWARE.md` row, commit the Track E runs that were taken on their word.
+- **Everyone:** ask the PAGP examiner about the tile rasterizer and kernel scope; the answer is not in the repository.
