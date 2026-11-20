@@ -1010,3 +1010,9 @@ whether the full 30k Gate 1 is run. A run that crashes is repeated once (same se
 runs and says so. No run is dropped as an outlier; nothing is tuned after seeing results.
 
 Rules: no questions, decisions logged, 2 attempts per step, no push, `main` untouched.
+
+### 3DGS pilot, Step 0 progress (2026-11-21, not finished)
+- Environments: local WSL env `gs` (torch 2.4.1+cu121, gsplat 1.5.3+pt24cu121 prebuilt wheel, nvcc 12.1 via conda for fused-ssim; `scripts/wsl_gs_setup.sh`, `scripts/wsl_gs_run.sh`, check `scripts/gs_check_env.py`). Kaggle: T4 kernels (the first kernel got 2 x T4, torch 2.11+cu130, nvcc 13.0), gsplat v1.5.3 with BUILD_NO_CUDA and JIT (`scripts/kaggle_3dgs.py`). gsplat main (commit 512d366, CUDA 13 era) failed to build as an editable install on Kaggle, so the pilot uses the release tag v1.5.3 (937e299) on both sides (Day 0a was read from main and the 3DGS repos; the atomics in v1.5.3 were not re-read, see below).
+- Fixes found by failures (not results): v1.5.3's Parser re-creates `images_2` PNGs by resizing the full resolution `images/` folder, so placeholder files fail; both runners now fetch `images/` + `images_2/` + `sparse/` of the scene by HTTP range request from the public 360_v2.zip. Kaggle scene data and run folders now live in /kaggle/temp so the kernel output stays small.
+- Local room bitwise test (a, b; seed 0; 7000 it): first attempt failed on the placeholder issue; second attempt launched, then Windows free memory fell to 2.7 GB (< the 4 GB guard) while the scene was being fetched, and the harness stopped my watcher for low memory. The runner's own guard refuses to start a job below 4 GB. NO bitwise result yet. Not restarted by me.
+- Kaggle counter bitwise kernel (account 1, `wpr-g1-day0` v3) reports COMPLETE; its output download timed out twice (gsplat checkout in /kaggle/working is large). Result not read yet.

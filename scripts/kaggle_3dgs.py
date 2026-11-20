@@ -17,11 +17,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kaggle_launch as KL  # noqa: E402
 
-GSPLAT_COMMIT = "512d366b67073d77ca099ede742683c165dfc23b"
+GSPLAT_COMMIT = "937e29912570c372bed6747a5c9bf85fed877bae"  # tag v1.5.3
 
 KERNEL = r'''
 import hashlib, json, os, subprocess, sys, time
-W = "/kaggle/working"; OUT = W + "/out"; os.makedirs(OUT, exist_ok=True)
+W = "/kaggle/working"; TMP = "/kaggle/temp"; os.makedirs(TMP, exist_ok=True); OUT = W + "/out"; os.makedirs(OUT, exist_ok=True)
 JOBS = json.loads(r"""__JOBS__""")
 COMPARE = "__COMPARE__"
 COMMIT = "__COMMIT__"
@@ -41,12 +41,14 @@ def sh(c, check=True, env=None):
 
 say("start", time.strftime("%H:%M:%S"))
 sh("nvidia-smi --query-gpu=name,memory.total --format=csv,noheader; python -c 'import torch;print(torch.__version__, torch.version.cuda)'; df -h /kaggle/working | tail -1; nvcc --version | tail -2")
-sh("pip install -q remotezip pycolmap tyro viser 'imageio[ffmpeg]' scikit-learn tensorly piexif torchmetrics lpips opencv-python-headless tensorboard pyyaml matplotlib ninja scipy")
-sh("pip install -q --no-build-isolation git+https://github.com/rahul-goel/fused-ssim@a7c48d6dd7ac6dc39a7958c7c4452e0b10418f38 git+https://github.com/harry7557558/fused-bilagrid@49f0ef06c9f81810fb9b5dd9027cf1844950cc16", check=False)
-sh("pip install -q git+https://github.com/nerfstudio-project/nerfview@4538024fe0d15fd1a0e4d760f3695fc44ca72787", check=False)
+sh("pip install -q remotezip tyro viser 'imageio[ffmpeg]' scikit-learn tensorly piexif 'torchmetrics[image]' lpips opencv-python-headless tensorboard pyyaml matplotlib ninja scipy splines")
+sh("pip install -q --no-build-isolation git+https://github.com/rmbrualla/pycolmap@cc7ea4b7301720ac29287dbe450952511b32125e git+https://github.com/nerfstudio-project/nerfview@4538024fe0d15fd1a0e4d760f3695fc44ca72787", check=False)
+os.environ["TORCH_CUDA_ARCH_LIST"] = "7.5"
+os.environ["MAX_JOBS"] = "4"
+sh("pip install -q --no-build-isolation git+https://github.com/rahul-goel/fused-ssim@328dc9836f513d00c4b5bc38fe30478b4435cbb5 git+https://github.com/harry7557558/fused-bilagrid@90f9788e57d3545e3a033c1038bb9986549632fe", check=False)
 if not os.path.isdir(W + "/gsplat"):
     sh(f"cd {W} && git clone -q https://github.com/nerfstudio-project/gsplat.git && cd gsplat && git checkout -q {COMMIT}")
-sh(f"cd {W}/gsplat && git log -1 --format=%H && pip install -q --no-build-isolation -e .")
+sh(f"cd {W}/gsplat && git log -1 --format=%H && BUILD_NO_CUDA=1 pip install -q --no-build-isolation -e .")
 T = W + "/gsplat/examples/simple_trainer.py"
 src = open(T).read()
 if "seed: int" not in src:   # the only code change: a seed field (the trainer hard codes 42)
@@ -54,23 +56,17 @@ if "seed: int" not in src:   # the only code change: a seed field (the trainer h
     assert "set_random_seed(42 + local_rank)" in src
     src = src.replace("set_random_seed(42 + local_rank)", "set_random_seed(cfg.seed + local_rank)")
     open(T, "w").write(src)
-os.environ["TORCH_CUDA_ARCH_LIST"] = "7.5"
-os.environ["MAX_JOBS"] = "4"
-
 def fetch(scene):
-    d = f"{W}/data/{scene}"
+    d = f"{TMP}/data/{scene}"
     if os.path.isdir(d + "/sparse"):
         return d
     from remotezip import RemoteZip
     with RemoteZip(URL) as z:
-        names = [n for n in z.namelist() if n.startswith(f"{scene}/images_2/") or n.startswith(f"{scene}/sparse/")]
+        names = [n for n in z.namelist() if n.startswith(f"{scene}/images/") or n.startswith(f"{scene}/images_2/") or n.startswith(f"{scene}/sparse/")]
         say("fetching", scene, len(names), "files")
         for n in names:
             if not n.endswith("/"):
-                z.extract(n, W + "/data")
-    os.makedirs(d + "/images", exist_ok=True)       # the parser lists the full resolution folder for names only
-    for f in os.listdir(d + "/images_2"):
-        open(d + "/images/" + f, "wb").close()
+                z.extract(n, TMP + "/data")
     return d
 
 def tensors(path):
@@ -79,42 +75,64 @@ def tensors(path):
     sp = ck["splats"]
     return {k: v.detach().cpu() for k, v in sp.items()}
 
-res = []
-ck_of = {}
+import concurrent.futures as cf, queue, threading
+import torch
+NGPU = max(1, torch.cuda.device_count())
+ENV = {"gpus": [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())], "torch": torch.__version__,
+       "cuda": torch.version.cuda, "gsplat_commit": COMMIT, "gsplat_tag": "v1.5.3",
+       "driver": subprocess.run("nvidia-smi --query-gpu=driver_version --format=csv,noheader", shell=True, stdout=subprocess.PIPE, text=True).stdout.split()[0:1]}
+say("ENV", json.dumps(ENV))
+res, ck_of, lock = [], {}, threading.Lock()
+gpuq = queue.Queue()
+for i in range(NGPU):
+    gpuq.put(i)
+fetched = set()
 for j in JOBS:
-    t0 = time.time()
-    d = fetch(j["scene"])
-    rd = f"{W}/runs/{j['name']}"
-    os.makedirs(rd, exist_ok=True)
-    steps = int(j["steps"])
-    cmd = (f"cd {W}/gsplat/examples && python simple_trainer.py default --data-dir {d} --data-factor 2 --test-every 8 "
-           f"--result-dir {rd} --max-steps {steps} --eval-steps {steps} --save-steps {steps} --disable-viewer "
-           f"--lpips-net vgg --seed {int(j['seed'])}")
-    r = sh(cmd, check=False)
-    rec = {"name": j["name"], "scene": j["scene"], "seed": j["seed"], "steps": steps, "rc": r.returncode,
-           "seconds": round(time.time() - t0, 1)}
+    if j["scene"] not in fetched:
+        fetch(j["scene"]); fetched.add(j["scene"])
+
+def run_job(j):
+    g = gpuq.get()
     try:
-        st = json.load(open(f"{rd}/stats/val_step{steps - 1:04d}.json"))
-        rec.update(st)
-        ckp = f"{rd}/ckpts/ckpt_{steps - 1}_rank0.pt"
-        tn = tensors(ckp)
-        h = hashlib.sha256()
-        for k in sorted(tn):
-            h.update(tn[k].contiguous().numpy().tobytes())
-        rec["param_sha256"] = h.hexdigest()
-        rec["n_gaussians"] = int(tn["means"].shape[0])
-        if COMPARE and j["name"] in COMPARE.split(","):
-            ck_of[j["name"]] = tn
-        else:
-            os.remove(ckp)
-    except Exception as e:
-        rec["error"] = repr(e)
-        say("job error", repr(e))
-    res.append(rec)
-    json.dump(res, open(OUT + "/results.json", "w"), indent=1)
-    say("job done", json.dumps(rec))
+        t0 = time.time()
+        d = f"{TMP}/data/{j['scene']}"
+        rd = f"{TMP}/runs/{j['name']}"
+        os.makedirs(rd, exist_ok=True)
+        steps = int(j["steps"])
+        cmd = (f"cd {W}/gsplat/examples && CUDA_VISIBLE_DEVICES={g} python simple_trainer.py default --data-dir {d} --data-factor 2 "
+               f"--test-every 8 --result-dir {rd} --max-steps {steps} --eval-steps {steps} --save-steps {steps} --disable-viewer "
+               f"--lpips-net vgg --seed {int(j['seed'])}")
+        r = subprocess.run(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        with lock:
+            say("job", j["name"], "gpu", g, "rc", r.returncode, r.stdout[-1500:])
+        rec = {"name": j["name"], "scene": j["scene"], "seed": j["seed"], "steps": steps, "rc": r.returncode, "gpu_index": g,
+               "gpu": ENV["gpus"][g], "seconds": round(time.time() - t0, 1), **{"env_" + k: v for k, v in ENV.items() if k != "gpus"}}
+        try:
+            st = json.load(open(f"{rd}/stats/val_step{steps - 1:04d}.json"))
+            rec.update(st)
+            ckp = f"{rd}/ckpts/ckpt_{steps - 1}_rank0.pt"
+            tn = tensors(ckp)
+            h = hashlib.sha256()
+            for k in sorted(tn):
+                h.update(tn[k].contiguous().numpy().tobytes())
+            rec["param_sha256"] = h.hexdigest()
+            rec["n_gaussians"] = int(tn["means"].shape[0])
+            if COMPARE and j["name"] in COMPARE.split(","):
+                ck_of[j["name"]] = tn
+            else:
+                os.remove(ckp)
+        except Exception as e:
+            rec["error"] = repr(e)
+        with lock:
+            res.append(rec)
+            json.dump(res, open(OUT + "/results.json", "w"), indent=1)
+            say("job done", json.dumps(rec))
+    finally:
+        gpuq.put(g)
+
+with cf.ThreadPoolExecutor(max_workers=NGPU) as ex:
+    list(ex.map(run_job, JOBS))
 if COMPARE and len(ck_of) == 2:
-    import torch
     a, b = [ck_of[n] for n in COMPARE.split(",")]
     cmp = {"jobs": COMPARE, "bitwise_identical_all": True, "tensors": {}}
     for k in a:
