@@ -932,3 +932,7 @@ M3 dominates on the trajectory if all three points dominate. Condition 2 needs a
 
 **No tuning:** radius, eps, clamp factor, weights, masks and these rules are fixed; results are reported whatever they are.
 Failure writes a negative result into `docs/CLAIMS.md` and stops. Scripts: `scripts/gate_a_demod.py`; runs logged under `runs/`.
+
+## 2026-11-20 Gate A: RESULT (FAILED, stop)
+
+Run `runs/2026-11-20_162030_gate_a_demod_indoor`, script `scripts/gate_a_demod.py` (implementation details fixed before the run, not tuned: a frame's previous-frame mask must warp to > 0.99 for flicker statistics; guided-filter window means use the valid mask). Condition 1: low-frequency S has >= 50% of both seed variance and flicker on 1 of 3 trajectories (fast_turn) -> fail. Condition 2: the S_low blend dominates colour TAA on 0 of 3 trajectories -> fail. Gate A FAILED; tables in `docs/CLAIMS.md` section F. Outdoor not measurable on existing runs (stated in the preregistration). No parameters were changed, no new diffusion, nothing pushed, main untouched. Stopped per the rule.

@@ -213,3 +213,38 @@ plain fine-tuned TAESD already gives (0.0249). Fine-tuned TAESD remains the spee
 |---|---|---|---|---|
 | E1 | B0 (10 steps, fp16, 3070) runs at 2378 ms p50 and 2460 ms p99. t_fixed is 347 ms, t_step 230 ms, f = 0.131, so 3 steps can be at most 2.55× faster. fp32 does not fit in 8 GB. | `runs/2026-11-11_223117_p0_hillside_sponza_fp16_profile`, `..._225026_..._fp32_profile` | holds | strong for that session. Later sessions measured B0 at 1.3 to 1.4 s per frame, so timings are only compared within one run. |
 | E2 | At 4 steps the VAE is about half the frame: k4 with the SD VAE takes 680 ms and k4 with TAESD 605 ms (fast_turn, 3070). | `runs/2026-11-16_203505_x_lab_taesd_fast_turn` | holds | moderate (mean, not the 100-frame p50/p99 protocol) |
+
+## F. Albedo/shading pivot, Gate A (2026-11-20): FAILED (negative result)
+
+**Gate A fails (indoors; outdoor not measurable on existing runs): the low-frequency shading S_low holds at least 50% of both seed variance and flicker on only 1 of 3 trajectories (fast_turn), and the S_low temporal blend dominates colour TAA on 0 of 3.** Preregistered in `docs/SESSION_LOG.md` (commit 1feff48) before any computation; run `runs/2026-11-20_162030_gate_a_demod_indoor` (script `scripts/gate_a_demod.py`, data `data/gdec` seed0/seed1 full-VAE decodes of the stored k = 4 closed loops, 149 frames per trajectory). No mask, filter or threshold was changed after seeing results.
+
+M1: share explained ||A S_low|| / ||O||, median (p10 to p90). Reported regardless of the gate:
+
+| slow_forward | fast_turn | static |
+|---|---|---|
+| 0.980 (0.966 to 0.984) | 0.996 (0.991 to 1.002) | 0.960 (0.934 to 0.974) |
+
+M2: share of the difference field in each component, median (p10 to p90); shares sum to 1 per frame. Seed = seed0 minus seed1 of the same frame (independent closed loops, not same-history pairs). Flicker = frame to frame on valid pixels, exact reprojection, linear colour.
+
+| trajectory | quantity | S_low | S_high | R |
+|---|---|---|---|---|
+| slow_forward | seed | 0.411 (0.238 to 0.680) | 0.411 (0.170 to 0.550) | 0.164 (0.096 to 0.274) |
+| slow_forward | flicker | 0.134 (0.095 to 0.232) | 0.673 (0.505 to 0.773) | 0.182 (0.106 to 0.348) |
+| fast_turn | seed | 0.774 (0.439 to 0.895) | 0.170 (0.060 to 0.479) | 0.033 (0.008 to 0.131) |
+| fast_turn | flicker | 0.597 (0.428 to 0.811) | 0.357 (0.166 to 0.518) | 0.036 (0.007 to 0.088) |
+| static | seed | 0.369 (0.294 to 0.476) | 0.431 (0.253 to 0.540) | 0.168 (0.137 to 0.310) |
+| static | flicker | 0.125 (0.084 to 0.207) | 0.695 (0.545 to 0.758) | 0.170 (0.125 to 0.296) |
+
+Condition 1 holds only on fast_turn (needs both medians >= 0.5 on at least 2 of 3): **fails**.
+
+M3: mean over frames t >= 2, sRGB. Fidelity = LPIPS against the same-seed raw output; flicker on the method's own previous output.
+
+| trajectory | raw flicker | colour TAA 0.4 / 0.2 / 0.1 (flicker, LPIPS) | S_low blend 0.4 / 0.2 / 0.1 (flicker, LPIPS) | dominates TAA |
+|---|---|---|---|---|
+| slow_forward | 0.0198 | 0.0081, 0.0494 / 0.0046, 0.0876 / 0.0027, 0.1168 | 0.0199, 0.0092 / 0.0204, 0.0202 / 0.0207, 0.0296 | no (0 of 3 points) |
+| fast_turn | 0.0269 | 0.0119, 0.0554 / 0.0070, 0.0950 / 0.0040, 0.1276 | 0.0246, 0.0122 / 0.0244, 0.0240 / 0.0244, 0.0322 | no (0 of 3) |
+| static | 0.0184 | 0.0080, 0.0296 / 0.0047, 0.0614 / 0.0029, 0.0955 | 0.0171, 0.0032 / 0.0168, 0.0083 / 0.0166, 0.0165 | no (1 of 3: only weight 0.4) |
+
+Condition 2 (at least 2 of 3 trajectories) **fails**. Reading: the S_low blend leaves flicker almost unchanged (it removes 0 to 10% of raw flicker, TAA removes 60 to 85%), because on slow_forward and static about 70% of the flicker is in the high-frequency shading S_high, which the method keeps unfiltered by design; the points are low in LPIPS only because they barely change the image. Only on fast_turn is flicker mostly low-frequency, and even there the blend removes under 10% of it (S_low is partly camera-motion shading that the blend lags).
+
+Limitations: (a) outdoor is not measured: no stored sequence of model outputs exists outdoors, so flicker and M3 there are "not measured" (the stored same-history JPEG pairs were not used; the gate already fails indoors); (b) the seed difference is between two independent closed loops, not same-history pairs, so it includes history divergence; (c) outputs are 8-bit sRGB PNG decodes of k = 4 latents (full VAE), not fp16 raw model output; (d) one asset (Bistro interior), one seed pair. Per the preregistered rule this stops the pivot here.
