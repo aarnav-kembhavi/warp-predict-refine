@@ -355,3 +355,17 @@ Pre-run notes (operationalisation only, no threshold changed):
 5. Vast.ai: the brief's budget cap was left as the literal placeholder "<CAP>". Treated as USD 0: no Vast.ai
    instance is created in this run.
 6. If G-M1 or G-K* are reported "blocked" it means the measurement could not be produced, not that it failed.
+
+## Closeout gates (preregistered 2026-11-21, before any Closeout run; never edited afterwards)
+
+Branch exp/closeout from the tip of exp/cuda-kernels (6d9b530). The Salvage gates above are not changed.
+
+- **G-M1 (GTAA) is closed as a negative result.** No retuning of GTAA, its clamp or its alpha in this run.
+- **G-G1R** (Move 2 rerun with corrected inputs): identical thresholds and definitions to G-G1: replicates if albedo x smooth-shading share (M1) >= 0.90 AND the fine-scale shading share of flicker (M2 flicker, S_high) >= 0.50; partial if exactly one holds; fails if neither holds.
+  Aggregation as fixed in docs/SESSION_LOG.md for G-G1 (medians per trajectory, a condition holds if it holds on at least 2 of 3 trajectories). Only the INPUTS to RGB<->X are corrected (conventions read from its official code and README only,
+  never chosen by looking at metrics or image quality). The decomposition (`scripts/gate_a_demod.py`) is unchanged. Two configurations, identical frames, seeds and protocol: (i) corrected normals, no irradiance; (ii) corrected normals + irradiance.
+  Final wording for Move 2 is one of: replicates / partial / fails with valid inputs / no valid test.
+- **G-TRT**: the TensorRT UNet is reported as a speed number only, no pass/fail on speed. Validity condition: LPIPS vs fp16 eager at the same seed and inputs <= 0.01; otherwise the number is not reported.
+- **G-R1**: the rasterizer meets the PLAN.md Phase 1 criteria on >= 9 of 10 views (the same 10 views as `runs/2026-11-21_054701_raster_vs_blender`: interior fast_turn and slow_forward, frames 0, 30, 60, 100, 140) for EACH of: coverage IoU > 0.995; depth relative error < 1e-3 on >= 99.5% of pixels; median normal angular error < 1 degree.
+
+Pre-run notes: (1) the exploratory albedo-gap test (2d) is not a gate. (2) CIs for latency are bootstrap (2000 resamples) over >= 5 repeated runs. (3) No Vast.ai instance is created.
