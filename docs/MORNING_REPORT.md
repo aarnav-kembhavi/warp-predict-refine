@@ -1,28 +1,30 @@
-NOVELTY: partial overlap (DAGS, arXiv 2610.02567, is closest; snippets only, no paper read in full; `docs/NOVELTY_GTAA.md`)
-G-K1: pass (max abs 1.8e-7, mask identical on 894 real pairs, 7.7x faster at 512x512; `runs/2026-11-21_032150_kernel_gate`)
-G-K2: pass (2.4e-7 vs `gtaa_ref.py`; same run)
-G-M1: FAIL (interior: fail, exterior: fail). (a) flicker reduction below plain TAA (0.48 vs 0.84 interior, 0.69 vs 0.84 exterior); (b) "passes" only through LPIPS map leakage (pixel error is 0 for both); (c) passes; (d) valid. `docs/MOVE1_RESULTS.md`
-G-M2: pass, speedup 1.40x on the UNet stage in the pipeline (1.39x in a second measurement; thin margin, run to run noise about 10%); LPIPS vs eager 2e-5. Almost all of it is merging the LoRA; torch.compile alone is 0.98x. TensorRT not tried.
-G-G1: fails (RGB<->X: albedo x smooth shading explains 0.78 to 0.81 < 0.90; fine scale shading holds 0.10 to 0.14 of flicker < 0.50; most of the flicker is in the residual)
-TOTAL SPEEDUP vs B0: 4.75x (B0 2384.4 ms p50 -> 501.6 ms, same run `runs/2026-11-21_044839_move1_latency`). Stage breakdown of the full stack (instrumented medians, ms): UNet 392.8, ControlNet 133.2, TAESD-ft decode 24.7, TAESD encode 18.1, scheduler 7.2, GTAA CUDA 1.3, g-buffer 1.3, noise 0.2. B0: UNet 1829.1, ControlNet 441.8, VAE decode 235.0, VAE encode 111.3, scheduler 31.2.
-VAST SPEND: $0 of "<CAP>" (the cap in the brief was never filled in; I treated it as 0 and created no instance)
+G-G1R (i) no irradiance: fails with valid inputs (M1 0.78 to 0.81, S_high flicker share 0.10 to 0.15; `runs/2026-11-21_155952_gate_a_demod_rgbx_c1`)
+G-G1R (ii) with irradiance: fails with valid inputs (M1 0.75 to 0.79, S_high 0.13 to 0.19; `runs/2026-11-21_180657_gate_a_demod_rgbx_c2`)
+EXPLORATORY albedo gap: M1 with RGB<->X's own predicted albedo minus M1 with the supplied albedo = +0.074 (i), +0.106 (ii); flicker moves into low-frequency shading, S_high stays 0.13 to 0.25 (not a gate)
+TENSORRT: full stack 380.5 ms p50 [95% CI 379.7, 383.6], 6.35x vs B0 [6.32, 6.40] (B0 2424.4 ms [2412.5, 2431.2]); LPIPS vs fp16 eager 3.4e-4 (valid); 5 repeats
+G-M2 recomputed with CI: UNet stage speedup 1.395x [1.379, 1.402] (compile stack, LPIPS 2.4e-5); TensorRT UNet stage 1.82x [1.80, 1.83]
+NSIGHT: fallback (ncu blocked in WSL2: ERR_NVGPUCTRPERM); fp64 hypothesis CONFIRMED by experiment (fp32 geometry 4.9x to 6.4x faster; fp64 variants compute-bound at 17 to 26% of the measured 421 GB/s, fp32 variants bandwidth-bound); no counter data (occupancy, stalls, instruction mix NOT measured)
+G-R1: pass on the 10 gate views (IoU 10/10, depth 9/10, normals 10/10) but it is a development-set pass; 12 other views: 12/12, 8/12, 11/12; rasterizer is still a draft (Track G owns the final one)
+DAGS: read in full from the arXiv HTML (PDF text not extractable); partial overlap unchanged
 
-## What exists now (branch exp/cuda-kernels; other branches: see below)
-- First .cu files in the repo: `kernels/reproject.cu`, `kernels/gtaa.cu`, `kernels/geom.cuh`, tests `tests/test_kernels.py`, `kernels/BENCH.md`. Draft rasterizer `kernels/raster.cu` on `exp/cuda-raster-draft` (DRAFT, depth matches Blender to 1e-6, Phase 1 criteria met on some views only, no near plane clipping, no textures).
-- Preregistration commit 7ea39d1 (before any run). Results: `docs/MOVE1_RESULTS.md`, `docs/MOVE2_RESULTS.md`, `docs/CLAIMS.md` section G, `docs/SESSION_LOG.md` (decisions), `docs/COURSE_STATUS.md` (updated).
+## What changed against run 1
+- Move 2 is now a clean negative for the FrameDiffuser flicker finding on RGB<->X: the "assumed normal convention" confound did not exist (official model's own prediction gives diag(1,-1,-1), what run 1 used), and adding irradiance did not help. Final wording: fails with valid inputs. The exploratory test says part of the miss is the model leaving the supplied albedo (gap +0.07 to +0.11), but the extra flicker lands in low-frequency shading, not fine-scale shading.
+- Speed: the compile stack is 4.74x [4.72, 4.77] (run 1: 4.75x), the TensorRT stack 6.35x. Whole stack numbers are medians of 5 repeats; the G-M2 margin worry of run 1 is gone (CI 1.38 to 1.40).
+- The mean data fact worth knowing: the roughness channel of our packs is constant (0.741), so roughness carries no information in any run.
 
 ## Blocked / not done
-- TensorRT and torch_tensorrt (not needed once G-M2 passed; `scripts/trt_unet.py` written, never run).
-- Kernel study is measured but not profiled: no Nsight, no occupancy or tile size sweep, no streams. The claim in BENCH.md that fp64 geometry dominates the kernel time is a hypothesis.
-- Move 2 used RGB<->X only; DiffusionRenderer and AlayaRenderer were not tried. The normal convention given to RGB<->X is assumed, irradiance omitted, 30 steps not 50.
-- Novelty check read search snippets only.
-- Branches: all work was committed on `exp/cuda-kernels` (switching branches mid-run was costly). `exp/move1-systems` and `exp/move2-generality` were moved to the same commit; `exp/cuda-raster-draft` holds the rasterizer on top of it. Nothing pushed, main untouched.
-- Windows free memory dropped below 4 GB once (WSL page cache, 1.3 GB free); I dropped the WSL page cache (`echo 3 > /proc/sys/vm/drop_caches` as root) and it recovered; no job died.
+- Nsight Compute counters (needs a Windows driver setting and administrator rights; not changed by me). `scripts/ncu_target.py ncu` is ready to run on a machine where counters work.
+- Kaggle GPU kernels `wpr-cl-c2-*` stayed QUEUED for 2+ hours; config (ii) was rendered locally instead. If they start later they are redundant.
+- Albedo texture sampling in the rasterizer (not done); vertex tangent smoothing; the rasterizer was tuned on its own evaluation views.
+- torch_tensorrt and ONNX Runtime TensorRT EP were not needed (plain TensorRT worked).
 
-## Decided without asking (details in SESSION_LOG.md)
-Treat the Vast cap as 0; use nvcc 12.1 from the `gs` env; float64 geometry in the kernels; run the Move 1 quality eval locally (not Kaggle); same-history protocol with per chain 8 bit accumulation; G-M1 aggregation by median over frames; (d) tested per frame on (a) and (c); G-G1 aggregation at least 2 of 3 trajectories; accelerated UNet = merged LoRA + channels_last + compile reduce-overhead, chosen from in-pipeline timing after the isolated timing misled; RGB<->X at 30 steps; patch one import in the RGB<->X pipeline instead of pinning old diffusers.
+## Decided without asking (details in SESSION_LOG.md, Closeout section)
+Normal-axis determination procedure and its accept rule (committed before it ran); RGB->X at 512 px; 30 steps; Blender irradiance settings (16 spp, denoised); local rendering for config (ii) after Kaggle stayed queued; PyTorch weights moved to CPU after installing TensorRT engines; normal-map resolution 1024 for the rasterizer; deleting only files I created when the disk filled.
+
+## INCIDENT: disk
+C: fell to 4.6 GB free and the WSL VHD got I/O errors (read-only filesystem) once. Recovered by deleting files I created and restarting WSL; nothing from earlier sessions was removed. `data/kaggle` holds about 20 GB of old dataset staging zips that look removable (I did not touch them). Free space is about 4 to 6 GB now: free more before the next large download.
 
 ## The three most important things for the humans
-1. Decide what the paper says about GTAA: the specified method loses to plain TAA on flicker, so it is a negative result, and the closest prior work (DAGS) should be read in full before any novelty claim. Also decide whether G-M2's thin margin (1.39 to 1.40x, noise ~10%) is acceptable or whether to try TensorRT.
-2. Track G and the PAGP examiner: look at the kernels and the rasterizer draft, replace or adopt them, run Nsight Compute on `reproject.cu` / `gtaa.cu` (the kernel study needs real counters), add near plane clipping and texture sampling to the rasterizer, and ask the examiner whether this meets the bar.
-3. Before quoting the Move 2 result (G-G1 fails): verify RGB<->X's normal convention and try with irradiance, and decide whether "fails" is a statement about RGB<->X or about our decomposition (which assumes the output stays close to the supplied albedo). The gates are yours to sign; I signed nothing.
+1. Free disk on C: (about 20 GB in `data/kaggle`, check what is still needed) before anything else runs; WSL is one large download away from failing again.
+2. Decide the paper's second-model paragraph: "the flicker-in-fine-scale-shading finding holds for FrameDiffuser and was not found in RGB<->X (fails with valid inputs; exploratory: flicker is in low-frequency shading once its own albedo is used)". Check it on one more model or scene if the paper will claim generality. Also read AlayaRenderer-Flash and RGBX-Next fully before citing them.
+3. Track G: take the CUDA kernels and the rasterizer (branch `exp/cuda-raster-draft`, G-R1 passes on the development views) as a starting point, run `ncu` where counters are enabled, add albedo texture sampling, and present them as theirs only after checking them. Tell the PAGP examiner about TensorRT (6.35x) and the kernel study.
