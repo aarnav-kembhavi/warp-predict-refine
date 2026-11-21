@@ -17,13 +17,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", default="0,30,60,100,140")
     ap.add_argument("--trajs", default="fast_turn,slow_forward")
+    ap.add_argument("--mesh", default="bistro_interior_mesh.npz")
+    ap.add_argument("--normal-maps", action="store_true")
     args = ap.parse_args()
     run_dir = runlog.new_run("raster_vs_blender", vars(args))
-    m = np.load(runlog.REPO / "data/raster/bistro_interior_mesh.npz")
+    m = np.load(runlog.REPO / "data/raster" / args.mesh)
     dev = "cuda"
     pos, nrm = torch.from_numpy(m["pos"]).to(dev), torch.from_numpy(m["nrm"]).to(dev)
     mat, mc = torch.from_numpy(m["mat"]).to(dev), torch.from_numpy(m["mat_color"]).to(dev)
-    print("triangles", pos.shape[0], flush=True)
+    extra = {}
+    if args.normal_maps:
+        extra = dict(uv=torch.from_numpy(m["uv"]).to(dev), mat_nmap=torch.from_numpy(m["mat_nmap"]).to(dev), nmap=torch.from_numpy(m["nmap"]).to(dev))
+    print("triangles", pos.shape[0], "normal maps", int(m["nmap"].shape[0]) if "nmap" in m else 0, flush=True)
     rows = []
     for tr in args.trajs.split(","):
         seq = load_pack(runlog.REPO / "data/seq/bistro_interior" / tr, device="cpu")
@@ -31,7 +36,7 @@ def main():
         for t in [int(x) for x in args.frames.split(",")]:
             gb = seq.gb[t]
             torch.cuda.synchronize(); t0 = time.perf_counter()
-            out = rasterize(pos, nrm, mat, mc, seq.poses[t].numpy(), seq.K.numpy(), H, W)
+            out = rasterize(pos, nrm, mat, mc, seq.poses[t].numpy(), seq.K.numpy(), H, W, **extra)
             torch.cuda.synchronize(); ms = (time.perf_counter() - t0) * 1e3
             d_r, n_r, a_r = out["depth"].cpu(), out["normal"].cpu(), out["albedo"].cpu()
             d_b, n_b, a_b = gb.depth, gb.normal, gb.basecolor

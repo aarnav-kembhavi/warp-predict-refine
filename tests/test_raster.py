@@ -63,9 +63,37 @@ def test_nearer_triangle_wins_regardless_of_order(near_first):
     assert float(d[d > 0].max()) <= 3.0 + 1e-4 or int((d > 0).sum()) > 0
 
 
-def test_triangle_crossing_the_near_plane_is_discarded_draft_behaviour():
+def test_triangle_crossing_the_near_plane_is_clipped_not_discarded():
+    # plane through A(-1,-1,0.01), B(1,-1,5), C(-1,1,5): z = 20 / (-9.98 rx - 9.98 ry + 4) along the ray (rx, ry, 1)
     out = run(tri((-1, -1, 0.01), (1, -1, 5.0), (-1, 1, 5.0)))
-    assert float(out["depth"].max()) == 0.0  # DRAFT: no clipping, documented in kernels/raster.cu
+    d = out["depth"]
+    ys, xs = torch.nonzero(d > 0, as_tuple=True)
+    assert len(xs) > 200  # the part beyond the near plane is drawn
+    ys, xs = ys[::13], xs[::13]
+    rx, ry = (xs.double() + 0.5 - 32) / 60, (ys.double() + 0.5 - 32) / 60
+    z_expect = 20.0 / (-9.98 * rx - 9.98 * ry + 4.0)
+    ok = z_expect > 0.05
+    assert torch.allclose(d[ys, xs].double()[ok], z_expect[ok], rtol=3e-3)
+    assert float(d[d > 0].min()) >= 0.05 - 1e-6
+
+
+def test_clipped_attributes_interpolate_the_original_triangle():
+    # constant normal per vertex = distinct axes; at a pixel the normal must equal the barycentric blend of the ORIGINAL triangle
+    pos = tri((-1, -1, 0.01), (1, -1, 5.0), (-1, 1, 5.0))
+    nrm = torch.tensor([[[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0]]], device="cuda")
+    out = rasterize(pos, nrm, torch.zeros(1, dtype=torch.int32, device="cuda"), torch.ones(1, 3, device="cuda"), W2C, K, H, W)
+    d = out["depth"]
+    y, x = 32 - 10, 32 + 5  # a covered pixel well inside the visible part
+    assert d[y, x] > 0
+    rx, ry = (x + 0.5 - 32) / 60, (y + 0.5 - 32) / 60
+    z = 20.0 / (-9.98 * rx - 9.98 * ry + 4.0)
+    P = torch.tensor([rx * z, ry * z, z], dtype=torch.float64)
+    A, B, C = (torch.tensor(v, dtype=torch.float64) for v in ((-1, -1, 0.01), (1, -1, 5.0), (-1, 1, 5.0)))
+    M = torch.stack([B - A, C - A], 1)
+    uv = torch.linalg.lstsq(M, (P - A)[:, None]).solution[:, 0]
+    bary = torch.tensor([1 - uv.sum(), uv[0], uv[1]])
+    n_expect = torch.nn.functional.normalize(bary, dim=0)
+    assert torch.allclose(out["normal"][:, y, x].double().cpu(), n_expect, atol=2e-3)
 
 
 def test_back_facing_triangles_are_drawn_no_culling():

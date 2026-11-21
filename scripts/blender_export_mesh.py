@@ -59,6 +59,42 @@ def material_color(mat):
     return np.array(sock.default_value[:3], np.float32)
 
 
+NMAPS = []      # uint8 [R,R,3] tangent space normal maps (green flipped like the Bistro fixup in blender_export_gbuffer.py)
+NMAP_BY_IMG = {}
+import os
+NMAP_RES = int(os.environ.get("WPR_NMAP_RES", "512"))
+
+
+def normal_map_id(mat):
+    """Index of the material's normal map (Principled Normal <- Normal Map <- image texture), or -1."""
+    if mat is None or not mat.use_nodes:
+        return -1
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None or not bsdf.inputs["Normal"].is_linked:
+        return -1
+    nm = bsdf.inputs["Normal"].links[0].from_node
+    if nm.type != "NORMAL_MAP" or not nm.inputs["Color"].is_linked:
+        return -1
+    tex = nm.inputs["Color"].links[0].from_node
+    if tex.type != "TEX_IMAGE" or tex.image is None:
+        return -1
+    img = tex.image
+    if img.name not in NMAP_BY_IMG:
+        try:
+            img.colorspace_settings.name = "Non-Color"
+            img.scale(NMAP_RES, NMAP_RES)
+            px = np.empty(NMAP_RES * NMAP_RES * 4, np.float32)
+            img.pixels.foreach_get(px)
+            a = px.reshape(NMAP_RES, NMAP_RES, 4)[:, :, :3].copy()
+            a[:, :, 1] = 1.0 - a[:, :, 1]  # DirectX -> OpenGL, the same flip the gbuffer export applies
+            NMAP_BY_IMG[img.name] = len(NMAPS)
+            NMAPS.append(np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8))
+        except Exception as e:  # noqa: BLE001
+            print("[warn] normal map", img.name, e)
+            NMAP_BY_IMG[img.name] = -1
+    return NMAP_BY_IMG[img.name]
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     ap = argparse.ArgumentParser()
@@ -69,7 +105,7 @@ def main():
     bpy.ops.import_scene.fbx(filepath=args.fbx)
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
-    pos_all, nrm_all, uv_all, mat_all, colors = [], [], [], [], []
+    pos_all, nrm_all, uv_all, mat_all, colors, mat_nmap = [], [], [], [], [], []
     mat_index = {}
     for ob in bpy.context.scene.objects:
         if ob.type != "MESH":
@@ -115,13 +151,15 @@ def main():
             if key not in mat_index:
                 mat_index[key] = len(colors)
                 colors.append(material_color(m))
+                mat_nmap.append(normal_map_id(m))
             gid.append(mat_index[key])
         mat_all.append(np.array(gid, np.int32)[np.clip(tm, 0, len(gid) - 1)])
         eo.to_mesh_clear()
     out = dict(pos=np.concatenate(pos_all), nrm=np.concatenate(nrm_all), uv=np.concatenate(uv_all),
-               mat=np.concatenate(mat_all), mat_color=np.stack(colors))
+               mat=np.concatenate(mat_all), mat_color=np.stack(colors), mat_nmap=np.array(mat_nmap, np.int32),
+               nmap=np.stack(NMAPS) if NMAPS else np.zeros((0, NMAP_RES, NMAP_RES, 3), np.uint8))
     np.savez(args.out, **out)
-    print("[info] triangles", len(out["mat"]), "materials", len(colors),
+    print("[info] triangles", len(out["mat"]), "materials", len(colors), "normal maps", len(NMAPS),
           "bounds", out["pos"].reshape(-1, 3).min(0), out["pos"].reshape(-1, 3).max(0))
 
 
