@@ -1019,3 +1019,21 @@ Further decisions: (7) The first UNet timing was an isolated forward call (78 vs
 (9) A shell session note: Windows free memory fell to 1.3 GB while the WSL VM held page cache; dropping the WSL page cache restored 4.7 GB, a guard I applied while jobs ran (cache drop every 4 minutes during the eval).
 (10) `scripts/unet_diag.py` output (the 79 / 96 / 131 ms numbers) was printed to the console only; not in a run directory.
 (11) Rasterizer draft: Blender CPU mesh export of the interior (1,043,077 triangles), constant mean base colour per material, no clipping; comparison reported honestly as below the Phase 1 criteria on some views.
+
+## Closeout run (2026-11-21), decisions and incidents
+
+Gates: `docs/GATES.md` "Closeout gates", commit 186ab9d, before any run. Branches: exp/closeout (this log), rasterizer work committed on top of exp/cuda-raster-draft (b21c57c), not rebased.
+Decisions without asking:
+1. Normal convention: the official code does not state the axes; I wrote a procedure (official RGB -> X on our lit frames, 8 sign patterns, accept rule fixed in advance) into `docs/MOVE2_CONVENTIONS.md` and committed it before running it (c19fa45). Result diag(1,-1,-1), the same as run 1. [The brief forbids choosing by gate metrics; this uses the official model's own prediction.]
+2. RGB -> X ran at 512x512 (the official demo resizes to 1000 px); X -> RGB at 30 steps as in run 1.
+3. Irradiance = Cycles CPU diffuse direct + indirect light, 16 spp, OIDN denoised, through the official EXR loader; per frame exposure normalisation is part of that loader.
+4. Kaggle GPU kernels for config (ii) stayed QUEUED for more than two hours (accounts' GPU queue); the same script was run locally on the 3070 (about 25 min per trajectory) after no start was seen. The three queued kernels (`wpr-cl-c2-*`) may still start; their output is not used.
+5. TensorRT: UNet and ControlNet engines, PyTorch copies moved to the CPU after install (the 8 GB card oversubscribed otherwise: ControlNet stage 3651 ms instead of ~100). ONNX files deleted afterwards to save disk.
+6. Repeats: 5 processes per configuration group, order rotated; bootstrap CI of the median over 5 values (about the min-max range).
+7. Rasterizer: development on the 10 gate views (normal map resolution 512 -> 1024 chosen after seeing results on them); an extra 12 views were evaluated afterwards and reported separately. G-R1 passes on the preregistered views only as a development-set result.
+8. `scripts/gate_a_demod.py`: the `GATEA_ROOT` / `GATEA_NAME` environment variables had been lost from the working tree once (an uncommitted edit); re-applied and committed (definitions unchanged). One run (`2026-11-21_155704_gate_a_demod_indoor`) accidentally used the default FrameDiffuser data and reproduced CLAIMS F (M1 0.980, S_high 0.673 on slow_forward): harmless, not used.
+Incidents:
+- The Windows C: drive fell to 4.6 GB free (1 TB, mostly old `data/kaggle` staging dirs of earlier sessions, which I did NOT touch); the WSL ext4 VHD hit I/O errors ("Read-only file system", getpwuid failed) while the rgb-to-x weights (2 GB) downloaded. I removed only files I had created (Kaggle dataset zips, duplicated PNG copies, regenerable npy, an obsolete mesh variant: about 2 GB), shut WSL down, restarted it (it came back writable), deleted the ONNX files and the conda/pip caches inside WSL (about 6 GB). Free space was 4.5 to 6.4 GB afterwards. No data was lost; nothing from earlier sessions was deleted. THE HUMAN SHOULD FREE DISK (`data/kaggle` is about 20 GB).
+- Nsight Compute: ERR_NVGPUCTRPERM in WSL2, logged in `kernels/NSIGHT.md`.
+- Multi-file heredocs in the Bash tool failed repeatedly (parsing); files were written with the Write tool instead.
+- Latency repeats 3 to 5 overlapped with light CPU jobs (downloads, packing); spread stayed under 1.5%.
