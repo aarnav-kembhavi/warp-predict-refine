@@ -78,7 +78,7 @@ whatever the research result. This is the most urgent team item, independent of 
 | `reproject.cu` matching the PyTorch reference (PAGP) | **Exists, G-K1 passes** (1.8e-7, mask identical on 894 real pairs) | `kernels/reproject.cu`, `kernels/geom.cuh`, `tests/test_kernels.py`, `runs/2026-11-21_032150_kernel_gate` |
 | Fused reprojection + clamp + blend kernel (GTAA), unfused variant, no shared memory variant | **Exists, G-K2 passes** | `kernels/gtaa.cu` |
 | Kernel study material: coalescing, shared memory tile, fusion, double precision geometry, speeds at 512 and 1080p | **Partial**: measured, not profiled (no Nsight run, no occupancy or tile size sweep, no streams) | `kernels/BENCH.md` |
-| Rasterizer (vertex stage, binning, tile raster) | **Still missing** unless the draft on `exp/cuda-raster-draft` says otherwise (see below) | |
+| Rasterizer (vertex stage, binning, tile raster) | **DRAFT only** on branch `exp/cuda-raster-draft` (not merged, not final): vertex stage, count/scan/fill binning, 16x16 tile raster, perspective correct depth/normals, constant per material colour. Depth matches Blender to about 1e-6 relative; Phase 1 criteria met on some views only (IoU > 0.995 on 8 of 10, depth on 7 of 10, normals on 5 of 10). No near plane clipping, no textures, no normal maps. Details in `docs/RASTER_DRAFT.md` on that branch. Track G owns the real one. | `exp/cuda-raster-draft` |
 | Pipeline profiling and Amdahl for N = 3 | Stage breakdown with the full stack now exists (UNet 68%, ControlNet 23%) | `docs/MOVE1_RESULTS.md` |
 
 The kernels were written by Claude Code on Track D's machine to have something real in both courses; Track G may own or replace them. They are the reprojection/validity part only.
