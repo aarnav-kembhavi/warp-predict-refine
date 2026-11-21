@@ -3,6 +3,7 @@
   python scripts/gate_a_demod.py configs/x_gdec.yaml            primary: indoor data/gdec, M1, M2, M3
 """
 import json
+import os
 import sys
 
 import lpips
@@ -102,7 +103,7 @@ def dominates(f, l, pts):
 
 @torch.no_grad()
 def run_traj(cfg, tr, table, lp, rows):
-    root = C.REPO / "data" / "gdec" / tr
+    root = C.REPO / os.environ.get("GATEA_ROOT", "data/gdec") / tr
     seq = load_pack(C.REPO / cfg["pack"] / tr, n_frames=cfg.get("data_frames"))
     ts = sorted(int(p.stem) for p in (root / "seed0_img").glob("*.png"))
     assert ts == list(range(ts[0], ts[0] + len(ts))), "frames not contiguous"
@@ -183,7 +184,7 @@ def main():
     trajs = ["slow_forward", "fast_turn", "static"]
     table = warp_table(cfg, trajs, DEV)
     lp = lpips.LPIPS(net="alex", verbose=False).to(DEV)
-    run_dir = runlog.new_run("gate_a_demod_indoor", dict(cfg, protocol="docs/SESSION_LOG.md Gate A PREREGISTRATION (1feff48)",
+    run_dir = runlog.new_run(os.environ.get("GATEA_NAME", "gate_a_demod_indoor"), dict(cfg, protocol="docs/SESSION_LOG.md Gate A PREREGISTRATION (1feff48)",
                                                          guided_filter={"radius": R_GF, "eps": EPS_GF}), sys.argv[1])
     rows, out = [], {}
     for tr in trajs:

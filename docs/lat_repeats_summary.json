@@ -1,0 +1,100 @@
+{
+ "repeats": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "run_dirs": {
+  "1": [
+   "runs\\2026-11-21_143037_move1_latency_rep1A\\latency.json",
+   "runs\\2026-11-21_144154_move1_latency_rep1B\\latency.json",
+   "runs\\2026-11-21_144541_move1_latency_rep1C\\latency.json"
+  ],
+  "2": [
+   "runs\\2026-11-21_144843_move1_latency_rep2B\\latency.json",
+   "runs\\2026-11-21_145233_move1_latency_rep2C\\latency.json",
+   "runs\\2026-11-21_145533_move1_latency_rep2A\\latency.json"
+  ],
+  "3": [
+   "runs\\2026-11-21_150539_move1_latency_rep3C\\latency.json",
+   "runs\\2026-11-21_150839_move1_latency_rep3A\\latency.json",
+   "runs\\2026-11-21_151841_move1_latency_rep3B\\latency.json"
+  ],
+  "4": [
+   "runs\\2026-11-21_152228_move1_latency_rep4A\\latency.json",
+   "runs\\2026-11-21_153232_move1_latency_rep4C\\latency.json",
+   "runs\\2026-11-21_153532_move1_latency_rep4B\\latency.json"
+  ],
+  "5": [
+   "runs\\2026-11-21_153920_move1_latency_rep5B\\latency.json",
+   "runs\\2026-11-21_154308_move1_latency_rep5A\\latency.json",
+   "runs\\2026-11-21_155309_move1_latency_rep5C\\latency.json"
+  ]
+ },
+ "B0_p50_ms": [
+  2424.4363509933464,
+  2412.4608819984132,
+  2431.1741619894747
+ ],
+ "k3_ft_p50_ms": [
+  667.9918029985856,
+  666.5923020045739,
+  672.013853007229
+ ],
+ "full_stack_p50_ms": [
+  510.3957800019998,
+  508.8084270100808,
+  511.6908229974797
+ ],
+ "full_stack_trt_p50_ms": [
+  380.45819899707567,
+  379.6823839948047,
+  383.5727749974467
+ ],
+ "k3_ft_unet_stage_ms": [
+  560.285922998446,
+  557.67112999456,
+  564.5765399967786
+ ],
+ "full_stack_unet_stage_ms": [
+  402.73751999484375,
+  401.3481730071362,
+  404.3110430066008
+ ],
+ "full_stack_trt_unet_stage_ms": [
+  309.2688280012226,
+  306.86311500903685,
+  310.49488799180835
+ ],
+ "speedup_vs_B0_full_stack_compile": [
+  4.738088396409032,
+  4.723948600388182,
+  4.771368162229292
+ ],
+ "speedup_vs_B0_full_stack_trt": [
+  6.34577598681515,
+  6.324050201460019,
+  6.403178721145886
+ ],
+ "speedup_vs_B0_k3_ft": [
+  3.617744115110261,
+  3.6130469568017434,
+  3.6390061476895617
+ ],
+ "G-M2_unet_stage_speedup_compile_stack": [
+  1.3954983613640022,
+  1.3793121400976809,
+  1.4018473868637986
+ ],
+ "unet_stage_speedup_trt_stack_(stage timer)": [
+  1.8173286482415363,
+  1.8043555744496922,
+  1.8247983608481808
+ ],
+ "validity_lpips_max": {
+  "full_stack": 2.43452814174816e-05,
+  "full_stack_trt": 0.00033940852154046297
+ }
+}
