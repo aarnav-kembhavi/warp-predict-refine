@@ -70,3 +70,15 @@ whatever the research result. This is the most urgent team item, independent of 
 - **D (Person 1):** channels_last, SDPA, torch.compile, t(N) check at other N, Amdahl write-up (the N = 3 breakdown it needs now exists).
 - **E (Person 2):** merge or retire the Track E branch, `HARDWARE.md` row, commit the Track E runs that were taken on their word.
 - **Everyone:** ask the PAGP examiner about the tile rasterizer and kernel scope; the answer is not in the repository.
+
+## Update 2026-11-21 (Salvage run, branch exp/cuda-kernels): first CUDA kernels exist
+
+| Deliverable | Status | Where |
+|---|---|---|
+| `reproject.cu` matching the PyTorch reference (PAGP) | **Exists, G-K1 passes** (1.8e-7, mask identical on 894 real pairs) | `kernels/reproject.cu`, `kernels/geom.cuh`, `tests/test_kernels.py`, `runs/2026-11-21_032150_kernel_gate` |
+| Fused reprojection + clamp + blend kernel (GTAA), unfused variant, no shared memory variant | **Exists, G-K2 passes** | `kernels/gtaa.cu` |
+| Kernel study material: coalescing, shared memory tile, fusion, double precision geometry, speeds at 512 and 1080p | **Partial**: measured, not profiled (no Nsight run, no occupancy or tile size sweep, no streams) | `kernels/BENCH.md` |
+| Rasterizer (vertex stage, binning, tile raster) | **Still missing** unless the draft on `exp/cuda-raster-draft` says otherwise (see below) | |
+| Pipeline profiling and Amdahl for N = 3 | Stage breakdown with the full stack now exists (UNet 68%, ControlNet 23%) | `docs/MOVE1_RESULTS.md` |
+
+The kernels were written by Claude Code on Track D's machine to have something real in both courses; Track G may own or replace them. They are the reprojection/validity part only.
