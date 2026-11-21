@@ -32,3 +32,18 @@ The official RGB -> X pipeline predicts "Camera-space Normal" for a photo. Our c
 This procedure is fixed; whatever S comes out is used for every Closeout X -> RGB run, in both configurations.
 
 Albedo for exploratory 2d: the albedo predicted by RGB -> X from an output frame (`required_aovs=["albedo"]`, DDIM, 30 steps, prompt "Albedo (diffuse basecolor)", seed 0, official preprocessing), taken as linear by applying `**2.2` to the pipeline output (inverse of the output gamma `pow(1/2.2)`).
+
+## Result of the preregistered normal-axis procedure (Kaggle T4, kernel `wpr-cl-conv`; `runs/kaggle/cl-conv/runs/rgbx_conv/conv_result.json`, copy `docs/m2/rgbx_conv_result.json`)
+
+RGB -> X (50 steps, seed 0) on the Cycles lit frame 0 of the three interior trajectories (fast_turn and slow_forward share their first pose, so there are two distinct views); median cosine between the predicted normal and S * (our OpenCV camera space normal), covered pixels:
+
+| S (x, y, z) | fast_turn | slow_forward | static | pooled median |
+|---|---|---|---|---|
+| **(1, -1, -1)** | **0.985** | **0.985** | **0.972** | **0.985** |
+| (-1, -1, -1) | 0.832 | 0.832 | 0.688 | 0.832 |
+| (1, -1, 1) | 0.445 | 0.445 | 0.348 | 0.445 |
+| the other five | below 0.13 or negative | | | |
+
+Accepted by the preregistered rule: best on all three images, margin to the second best 0.153 (>= 0.10), best score 0.985 (>= 0.3). **Convention: n_model = diag(1, -1, -1) n_OpenCV_camera**, i.e. camera space with +X right, +Y up, +Z toward the viewer (the OpenGL camera frame).
+This is the same sign pattern that Move 2 run 1 assumed (`scripts/rgbx_render.py`, `n_cv * [1, -1, -1]`), so the normal input of run 1 was already in the model's convention; the normal confound named after run 1 did not exist. The Closeout rerun (i) therefore tests reproducibility with the corrected-and-verified convention rather than a changed input.
+Deviation logged: the RGB -> X input was 512 x 512 as is (the official demo resizes the long side to 1000).

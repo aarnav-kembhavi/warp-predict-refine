@@ -86,26 +86,61 @@ def run_variant(fd, seq, conv, v, seed, timer):
     return secs
 
 
+@torch.no_grad()
+def validity_cases(fd, seq, conv, seed, n=8):
+    """3 step full-VAE decoded frames from the fixed history (frame 0 output), same seeds and inputs for every call."""
+    dev = fd.device
+    img0, _ = frame0(fd, seq, conv, seed)
+    prev = quantize8(img0)
+    base0 = gio.to_fd_channels(to_raw_frame(seq.gb[0].to(dev), seq.poses[0]), conv)["basecolor"]
+    outs = []
+    for t in range(1, n + 1):
+        gbuf, _ = ref.gbuffer_for(seq.gb[t].to(dev), seq.poses[t], conv, prev, base0)
+        ng, vg = fd.generators(frame_seed(seed, t))
+        cond = fd.encode_image(prev, generator=vg)
+        outs.append(fd.decode_latent(fd.denoise(gbuf, cond, 3, fd.initial_noise(ng, 512, 512))))
+    return outs
+
+
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default=None, help="comma separated variant names")
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--no-instrumented", action="store_true")
+    args = ap.parse_args()
     cfg = C.load_config("configs/m2_speed.yaml")
     conv = C.convention(cfg)
     fd = C.build_frame_diffuser(cfg)
     gpu = torch.cuda.get_device_name(0)
     assert "3070" in gpu, f"latency only from the local RTX 3070, not {gpu}"
-    run_dir = runlog.new_run("move1_latency", dict(cfg, variants=VARIANTS, alpha=ALPHA), "configs/m2_speed.yaml")
+    run_dir = runlog.new_run("move1_latency" + args.tag, dict(cfg, variants=VARIANTS, alpha=ALPHA, only=args.only), "configs/m2_speed.yaml")
     seq = load_pack(C.REPO / cfg["pack"] / "fast_turn", n_frames=150)
     warm, out = 20, {"gpu": gpu, "torch": torch.__version__, "trajectory": "fast_turn", "variants": {}}
     ops.ext()  # build/load before timing
     for v in VARIANTS:
-        if v.get("accel"):  # G-M2 winner: merged LoRA + channels_last + torch.compile(reduce-overhead); irreversible, so last
+        if args.only and v["name"] not in args.only.split(","):
+            continue
+        if v.get("accel"):  # irreversible, so these run last. compile: merged LoRA + channels_last + torch.compile(reduce-overhead); trt: merged LoRA + TensorRT UNet and ControlNet
+            eager_imgs = validity_cases(fd, seq, conv, cfg["seed"])
             fd.pipe.fuse_lora()
-            fd.unet.to(memory_format=torch.channels_last)
-            fd.unet.forward = torch.compile(fd.unet.forward, mode="reduce-overhead", fullgraph=False, dynamic=False)
+            if v["accel"] == "compile":
+                fd.unet.to(memory_format=torch.channels_last)
+                fd.unet.forward = torch.compile(fd.unet.forward, mode="reduce-overhead", fullgraph=False, dynamic=False)
+            else:
+                import trt_engines
+                trt_engines.install(fd)
+            acc_imgs = validity_cases(fd, seq, conv, cfg["seed"])
+            from wpr.eval import metrics
+            lp = [metrics.lpips_distance(a, b) for a, b in zip(acc_imgs, eager_imgs)]
+            out.setdefault("validity_lpips_vs_eager", {})[v["name"]] = {"per_frame": lp, "max": float(max(lp)), "mean": float(np.mean(lp))}
+            print(v["name"], "LPIPS vs fp16 eager (8 frames): max", max(lp), flush=True)
         secs = run_variant(fd, seq, conv, v, cfg["seed"], StageTimer(enabled=False))
         timed = secs[warm:]
         assert len(timed) >= 100
         tim = StageTimer(enabled=True)
-        run_variant(fd, seq, conv, v, cfg["seed"], tim)
+        if not args.no_instrumented or v.get("accel") or v["name"] == "k3_ft":
+            run_variant(fd, seq, conv, v, cfg["seed"], tim)
         stages = {}
         for rec in tim.frames[warm:]:
             for k2, x in rec.items():
