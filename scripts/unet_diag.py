@@ -43,4 +43,8 @@ torch.cuda.synchronize(); fd.unet.forward = orig
 res["inpipeline_events_ms_p50"] = float(np.median([a.elapsed_time(b) for a, b in ev[6:]]))
 # isolated again, but with the real per-step inputs of step 2 and 3 (different t / latents)
 res["isolated_after"] = time_unet(fd, inp)
-print(json.dumps(res, indent=1))
+from wpr import runlog
+run_dir = runlog.new_run("unet_diag", dict(cfg), "configs/m2_speed.yaml")
+res["gpu"] = torch.cuda.get_device_name(0)
+(run_dir / "summary.json").write_text(json.dumps(res, indent=1))
+print(json.dumps(res, indent=1), run_dir)

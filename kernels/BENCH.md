@@ -47,3 +47,16 @@ Fused over unfused: 1.18x at both sizes. The PyTorch reference does extra output
 - **Bit-matching the reference.** `--fmad=false`, explicit `__fmul_rn/__fadd_rn` and torch's `grid_sample` operation order (border clamp, weights from `floor`) are used so the kernel
   and the reference agree on the validity thresholds; this cost nothing measurable and removed the single-pixel flips.
 - **Not done:** streams overlap with denoising (see PLAN.md Phase 6), occupancy sweep, tile size sweep, Nsight Compute counters.
+
+## UNet timing gap, saved run (Closeout step 1)
+
+Run `runs/2026-11-21_133834_unet_diag` (`scripts/unet_diag.py`, local RTX 3070, fp16 eager, unmerged LoRA, one captured real input). Replaces the unlogged console numbers quoted in `docs/MOVE1_RESULTS.md` section 3.
+
+| measurement | ms |
+|---|---|
+| UNet forward, isolated, back to back (200 calls, CUDA events) p50 | 92.0 (before the pipeline loop), 91.1 (after) |
+| UNet forward, isolated, synchronised after every call, p50 | 104.8 |
+| UNet forward inside `denoise` (CUDA events around the call), p50 | 133.5 |
+| `unet` stage of the stage timer, summed over 3 steps, p50 (two repeats) | 573.0, 576.0 (about 191 per step) |
+
+Same ordering as the first (unsaved) diagnosis (79 / 96 / 131 ms isolated / synchronised / in pipeline), with the absolute values about 10% higher in this run: run to run drift of the laptop GPU, the same size as the G-M2 noise. The gap between an isolated call and the in-pipeline stage is real in both: the eager pipeline loses time to host-side launch and synchronisation, which CUDA graphs remove.
