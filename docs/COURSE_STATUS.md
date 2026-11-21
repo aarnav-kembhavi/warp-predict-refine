@@ -82,3 +82,12 @@ whatever the research result. This is the most urgent team item, independent of 
 | Pipeline profiling and Amdahl for N = 3 | Stage breakdown with the full stack now exists (UNet 68%, ControlNet 23%) | `docs/MOVE1_RESULTS.md` |
 
 The kernels were written by Claude Code on Track D's machine to have something real in both courses; Track G may own or replace them. They are the reprojection/validity part only.
+
+## Update 2026-11-21 (Closeout run, branch exp/closeout and exp/cuda-raster-draft)
+
+| Deliverable | Status | Where |
+|---|---|---|
+| Kernel study (PAGP): coalescing, shared memory, fusion, fp32 vs fp64, bandwidth | **Measured, no profiler counters**: Nsight Compute could not read the GPU counters in WSL2 (ERR_NVGPUCTRPERM; needs a Windows driver setting and administrator rights). Event timing and effective bandwidth instead; the fp64-bound hypothesis was confirmed by an fp32 variant (4.9x to 6.4x faster). To finish: run `ncu` on a machine where counters are allowed (Track G's machine or after enabling the setting) with `scripts/ncu_target.py ncu`. | `kernels/NSIGHT.md`, `kernels/BENCH.md` |
+| TensorRT / pipeline optimisation (PAGP) | **Done**: UNet + ControlNet fp16 engines, full stack 380.5 ms vs 2424.4 ms (6.35x, 95% CI over 5 runs) | `docs/MOVE1_RESULTS.md` section 7 |
+| Rasterizer (CGVR) | **Draft meets the preregistered G-R1** on the 10 development views (IoU 10/10, depth 9/10, normals 10/10) after near-plane clipping and tangent space normal mapping; still a draft: one scene, mesh from a one-off Blender export, albedo constant per material (no texture sampling), no streams or profiling, flat per-triangle tangents. 12 other views: IoU 12/12, depth 8/12, normals 11/12. **Track G owns the final version**; the branch must not be presented as final. | branch `exp/cuda-raster-draft`, `docs/RASTER_DRAFT.md` on it |
+| Report sections: kernels, profiling, fusion, Amdahl | Material exists (stage breakdown with UNet about two thirds, kernel variants); Amdahl write-up still to be written by D | `docs/MOVE1_RESULTS.md`, `kernels/*.md` |
