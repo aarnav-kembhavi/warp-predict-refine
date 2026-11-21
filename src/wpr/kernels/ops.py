@@ -51,20 +51,20 @@ def _gb(gb: GBuffer):
 
 @torch.no_grad()
 def reproject_cuda(prev_out, gb_prev, gb_cur, pose_prev, pose_cur, K, params=None,
-                   tau_d=TAU_D, tau_n_deg=TAU_N_DEG, tau_c=TAU_C):
+                   tau_d=TAU_D, tau_n_deg=TAU_N_DEG, tau_c=TAU_C, fp64=True, naive=False):
     """Same contract as reproject.reproject (warped, valid, reason, motion; no depth_grad/spec_risk/grid)."""
     p = params or geo_params(pose_prev, pose_cur, K)
-    warped, reason, motion = ext().reproject(_c(prev_out.float()), *_gb(gb_prev), *_gb(gb_cur), p, tau_d, tau_n_deg, tau_c)
+    warped, reason, motion = ext().reproject(_c(prev_out.float()), *_gb(gb_prev), *_gb(gb_cur), p, tau_d, tau_n_deg, tau_c, fp64, naive)
     return warped, reason == 0, reason, motion
 
 
 @torch.no_grad()
 def gtaa_cuda(cur, hist, gb_prev, gb_cur, pose_prev, pose_cur, K, alpha=0.1, params=None, smem=True,
-              tau_d=TAU_D, tau_n_deg=TAU_N_DEG, tau_c=TAU_C):
+              tau_d=TAU_D, tau_n_deg=TAU_N_DEG, tau_c=TAU_C, fp64=True):
     """Fused reproject + YCoCg 3x3 clamp + blend. cur, hist: [3, H, W] float32 in [0, 1]."""
     p = params or geo_params(pose_prev, pose_cur, K)
     out, reason = ext().gtaa_fused(_c(cur.float()), _c(hist.float()), *_gb(gb_prev), *_gb(gb_cur), p, alpha,
-                                   tau_d, tau_n_deg, tau_c, smem)
+                                   tau_d, tau_n_deg, tau_c, smem, fp64)
     return out, reason == 0, reason
 
 

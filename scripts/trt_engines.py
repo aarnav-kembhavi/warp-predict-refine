@@ -113,6 +113,12 @@ def install(fd, use_controlnet=True):
             return [o[f"down{i}"] for i in range(12)], o["mid"]
 
         fd.controlnet.forward = cn_fwd
+    # free the PyTorch copies: with both engines resident the 8 GB card oversubscribes and slows everything down
+    fd.unet.to("cpu")
+    if use_controlnet:
+        fd.controlnet.to("cpu")
+    torch.cuda.empty_cache()
+    print("free/total MB after install", [x // 2**20 for x in torch.cuda.mem_get_info()], flush=True)
 
 
 if __name__ == "__main__":

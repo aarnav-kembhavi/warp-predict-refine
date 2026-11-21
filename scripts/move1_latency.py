@@ -41,7 +41,8 @@ VARIANTS = [
     {"name": "k3_ft_taa", "steps": 3, "dec": DEC, "post": "taa"},
     {"name": "k3_ft_gtaa_ref", "steps": 3, "dec": DEC, "post": "gtaa_ref"},
     {"name": "k3_ft_gtaa_cuda", "steps": 3, "dec": DEC, "post": "gtaa_cuda"},
-    {"name": "full_stack", "steps": 3, "dec": DEC, "post": "gtaa_cuda", "accel": True},
+    {"name": "full_stack", "steps": 3, "dec": DEC, "post": "gtaa_cuda", "accel": "compile"},
+    {"name": "full_stack_trt", "steps": 3, "dec": DEC, "post": "gtaa_cuda", "accel": "trt"},
 ]
 
 
@@ -135,12 +136,18 @@ def main():
             lp = [metrics.lpips_distance(a, b) for a, b in zip(acc_imgs, eager_imgs)]
             out.setdefault("validity_lpips_vs_eager", {})[v["name"]] = {"per_frame": lp, "max": float(max(lp)), "mean": float(np.mean(lp))}
             print(v["name"], "LPIPS vs fp16 eager (8 frames): max", max(lp), flush=True)
-        secs = run_variant(fd, seq, conv, v, cfg["seed"], StageTimer(enabled=False))
+        import contextlib
+        # TensorRT warns that enqueue on the legacy default stream adds synchronisations: run the TRT variant on a side stream
+        side = torch.cuda.Stream() if v.get("accel") == "trt" else None
+        sctx = (lambda: torch.cuda.stream(side)) if side is not None else contextlib.nullcontext
+        with sctx():
+            secs = run_variant(fd, seq, conv, v, cfg["seed"], StageTimer(enabled=False))
         timed = secs[warm:]
         assert len(timed) >= 100
         tim = StageTimer(enabled=True)
         if not args.no_instrumented or v.get("accel") or v["name"] == "k3_ft":
-            run_variant(fd, seq, conv, v, cfg["seed"], tim)
+            with sctx():
+                run_variant(fd, seq, conv, v, cfg["seed"], tim)
         stages = {}
         for rec in tim.frames[warm:]:
             for k2, x in rec.items():

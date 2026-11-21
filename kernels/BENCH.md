@@ -60,3 +60,8 @@ Run `runs/2026-11-21_133834_unet_diag` (`scripts/unet_diag.py`, local RTX 3070, 
 | `unet` stage of the stage timer, summed over 3 steps, p50 (two repeats) | 573.0, 576.0 (about 191 per step) |
 
 Same ordering as the first (unsaved) diagnosis (79 / 96 / 131 ms isolated / synchronised / in pipeline), with the absolute values about 10% higher in this run: run to run drift of the laptop GPU, the same size as the G-M2 noise. The gap between an isolated call and the in-pipeline stage is real in both: the eager pipeline loses time to host-side launch and synchronisation, which CUDA graphs remove.
+
+## Kernel study variants (Closeout step 4)
+
+Full table, method and caveats in `kernels/NSIGHT.md`; run `runs/2026-11-21_141916_kernel_variants`. ncu was not usable (ERR_NVGPUCTRPERM), the fp64 hypothesis was tested directly instead and is confirmed (fp32 geometry: 4.9x faster at 512x512, 6.4x at 1080p; accuracy cost 3.9e-5 for the warp, 0.09 for the bit matched GTAA gate).
+Coalesced vs naive mapping (fp32): 0.100 vs 0.272 ms (512), 0.528 vs 2.106 ms (1080); shared memory tile vs none: no gain; fused vs unfused GTAA (fp64): 1.20x (512), 1.23x (1080).

@@ -48,45 +48,46 @@ struct Warp {
   float motion;
 };
 
-// Geometry + tests for current pixel (x, y).
+// Geometry + tests for current pixel (x, y). T = double: bit-matching the float64 reference. T = float: the fp32 variant of the kernel study.
+template <typename T>
 __device__ __forceinline__ Warp reproject_pixel(const Geo& g, const GBPtrs& cur, const GBPtrs& prev, int x, int y) {
   const int H = g.H, W = g.W, HW = H * W, p = y * W + x;
   Warp w;
-  double z = (double)__ldg(cur.depth + p);
-  double xc0 = ((double)x + 0.5 - g.cx) / g.fx * z;
-  double xc1 = ((double)y + 0.5 - g.cy) / g.fy * z;
-  double xp0 = g.A[0] * xc0 + g.A[1] * xc1 + g.A[2] * z + g.b[0];
-  double xp1 = g.A[3] * xc0 + g.A[4] * xc1 + g.A[5] * z + g.b[1];
-  double zp = g.A[6] * xc0 + g.A[7] * xc1 + g.A[8] * z + g.b[2];
-  double sz = zp > 1e-6 ? zp : 1.0;
-  double up = g.fx * xp0 / sz + g.cx;
-  double vp = g.fy * xp1 / sz + g.cy;
-  float gx = (float)(2.0 * up / (double)W - 1.0);
-  float gy = (float)(2.0 * vp / (double)H - 1.0);
+  T z = (T)__ldg(cur.depth + p);
+  T xc0 = ((T)x + (T)0.5 - (T)g.cx) / (T)g.fx * z;
+  T xc1 = ((T)y + (T)0.5 - (T)g.cy) / (T)g.fy * z;
+  T xp0 = (T)g.A[0] * xc0 + (T)g.A[1] * xc1 + (T)g.A[2] * z + (T)g.b[0];
+  T xp1 = (T)g.A[3] * xc0 + (T)g.A[4] * xc1 + (T)g.A[5] * z + (T)g.b[1];
+  T zp = (T)g.A[6] * xc0 + (T)g.A[7] * xc1 + (T)g.A[8] * z + (T)g.b[2];
+  T sz = zp > (T)1e-6 ? zp : (T)1.0;
+  T up = (T)g.fx * xp0 / sz + (T)g.cx;
+  T vp = (T)g.fy * xp1 / sz + (T)g.cy;
+  float gx = (float)((T)2.0 * up / (T)W - (T)1.0);
+  float gy = (float)((T)2.0 * vp / (T)H - (T)1.0);
   w.ix = ((gx + 1.f) * (float)W - 1.f) / 2.f;
   w.iy = ((gy + 1.f) * (float)H - 1.f) / 2.f;
-  bool in_bounds = (zp > 1e-6) && up >= 0 && up < W && vp >= 0 && vp < H;
+  bool in_bounds = (zp > (T)1e-6) && up >= 0 && up < (T)W && vp >= 0 && vp < (T)H;
 
   // depth test on all four bilinear taps
-  double cx_ = up - 0.5, cy_ = vp - 0.5;
-  double x0 = floor(cx_), y0 = floor(cy_);
-  double fx = cx_ - x0, fy = cy_ - y0;
+  T cx_ = up - (T)0.5, cy_ = vp - (T)0.5;
+  T x0 = floor(cx_), y0 = floor(cy_);
+  T fx = cx_ - x0, fy = cy_ - y0;
   bool depth_ok = true;
 #pragma unroll
   for (int k = 0; k < 4; ++k) {
     int dx = k & 1, dy = k >> 1;
-    double wt = (dx ? fx : 1.0 - fx) * (dy ? fy : 1.0 - fy);
-    double xi = fmin(fmax(x0 + dx, 0.0), (double)(W - 1));
-    double yi = fmin(fmax(y0 + dy, 0.0), (double)(H - 1));
+    T wt = (dx ? fx : (T)1.0 - fx) * (dy ? fy : (T)1.0 - fy);
+    T xi = fmin(fmax(x0 + (T)dx, (T)0.0), (T)(W - 1));
+    T yi = fmin(fmax(y0 + (T)dy, (T)0.0), (T)(H - 1));
     int q = (int)yi * W + (int)xi;
-    double dt = (double)__ldg(prev.depth + q);
-    bool tap_ok = prev.mask[q] && (fabs(dt - zp) <= g.tau_d * fabs(zp));
-    depth_ok = depth_ok && (tap_ok || wt <= 1e-6);
+    T dt = (T)__ldg(prev.depth + q);
+    bool tap_ok = prev.mask[q] && (fabs(dt - zp) <= (T)g.tau_d * fabs(zp));
+    depth_ok = depth_ok && (tap_ok || wt <= (T)1e-6);
   }
 
   // normal test, nearest previous pixel
-  int xn = (int)fmin(fmax(floor(up), 0.0), (double)(W - 1));
-  int yn = (int)fmin(fmax(floor(vp), 0.0), (double)(H - 1));
+  int xn = (int)fmin(fmax(floor(up), (T)0.0), (T)(W - 1));
+  int yn = (int)fmin(fmax(floor(vp), (T)0.0), (T)(H - 1));
   int qn = yn * W + xn;
   float c0 = __fmul_rn(__ldg(prev.normal + qn), __ldg(cur.normal + p));
   float c1 = __fmul_rn(__ldg(prev.normal + HW + qn), __ldg(cur.normal + HW + p));
@@ -111,7 +112,7 @@ __device__ __forceinline__ Warp reproject_pixel(const Geo& g, const GBPtrs& cur,
   if (!in_bounds) r = R_OOB;
   if (!cur.mask[p]) r = R_SKY;
   w.reason = r;
-  double mx = up - ((double)x + 0.5), my = vp - ((double)y + 0.5);
+  T mx = up - ((T)x + (T)0.5), my = vp - ((T)y + (T)0.5);
   w.motion = (float)sqrt(mx * mx + my * my);
   return w;
 }

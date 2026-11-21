@@ -26,7 +26,7 @@ __device__ __forceinline__ void resolve(const float cur_rgb[3], const float hw[3
   out[2] = fminf(fmaxf(alpha * cur_rgb[2] + (1.f - alpha) * hb, 0.f), 1.f);
 }
 
-template <bool SMEM>
+template <bool SMEM, typename T>
 __global__ void gtaa_fused_kernel(Geo g, GBPtrs cur, GBPtrs prev, const float* __restrict__ cur_img,
                                   const float* __restrict__ hist, float alpha, float* __restrict__ out,
                                   uint8_t* __restrict__ reason) {
@@ -49,7 +49,7 @@ __global__ void gtaa_fused_kernel(Geo g, GBPtrs cur, GBPtrs prev, const float* _
   }
   if (x >= W || y >= H) return;
   const int p = y * W + x;
-  Warp w = reproject_pixel(g, cur, prev, x, y);
+  Warp w = reproject_pixel<T>(g, cur, prev, x, y);
   float cr[3] = {__ldg(cur_img + p), __ldg(cur_img + HW + p), __ldg(cur_img + 2 * HW + p)};
   float o[3];
   if (w.reason != R_VALID) {
@@ -124,7 +124,7 @@ std::vector<torch::Tensor> gtaa_fused_cuda(torch::Tensor cur_img, torch::Tensor 
                                            torch::Tensor normal_p, torch::Tensor base_p, torch::Tensor mask_p,
                                            torch::Tensor depth_c, torch::Tensor normal_c, torch::Tensor base_c,
                                            torch::Tensor mask_c, std::vector<double> params, double alpha,
-                                           double tau_d, double tau_n_deg, double tau_c, bool use_smem) {
+                                           double tau_d, double tau_n_deg, double tau_c, bool use_smem, bool fp64) {
   int H = depth_c.size(0), W = depth_c.size(1);
   auto out = torch::empty({3, H, W}, cur_img.options());
   auto reason = torch::empty({H, W}, cur_img.options().dtype(torch::kUInt8));
@@ -133,12 +133,9 @@ std::vector<torch::Tensor> gtaa_fused_cuda(torch::Tensor cur_img, torch::Tensor 
   auto st = at::cuda::getCurrentCUDAStream();
   auto cur = make_gb(depth_c, normal_c, base_c, mask_c);
   auto prev = make_gb(depth_p, normal_p, base_p, mask_p);
-  if (use_smem)
-    gtaa_fused_kernel<true><<<grd, blk, 0, st>>>(g, cur, prev, cur_img.data_ptr<float>(), hist.data_ptr<float>(),
-                                                 (float)alpha, out.data_ptr<float>(), reason.data_ptr<uint8_t>());
-  else
-    gtaa_fused_kernel<false><<<grd, blk, 0, st>>>(g, cur, prev, cur_img.data_ptr<float>(), hist.data_ptr<float>(),
-                                                  (float)alpha, out.data_ptr<float>(), reason.data_ptr<uint8_t>());
+#define GL(S, T) gtaa_fused_kernel<S, T><<<grd, blk, 0, st>>>(g, cur, prev, cur_img.data_ptr<float>(), hist.data_ptr<float>(), (float)alpha, out.data_ptr<float>(), reason.data_ptr<uint8_t>())
+  if (use_smem) { if (fp64) GL(true, double); else GL(true, float); }
+  else { if (fp64) GL(false, double); else GL(false, float); }
   return {out, reason};
 }
 
