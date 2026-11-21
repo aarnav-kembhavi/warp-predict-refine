@@ -39,3 +39,29 @@ What this does and does not show:
 - It does not show that the albedo/shading story is wrong for FrameDiffuser; it shows the decomposition is not a property of G-buffer diffusion renderers in general. RGB<->X does not stay close to the supplied albedo, probably because it is not trained to (it re-lights and re-colours freely), and we did not give it irradiance.
 - The pre-registered G-G1 is a statement about the Gate A decomposition (albedo = base colour, a guided-filter smooth shading). A model that moves away from the supplied albedo fails M1 by construction. We did not test an alternative decomposition and may not (rule: no swapping metrics).
 - Threats to validity: normal convention assumed; irradiance omitted; 30 steps instead of 50; one prompt; one scene (Bistro interior, all three trajectories); the model is an indoor model; only the X -> RGB direction; fp16 on a T4. A different normal convention could change how well the output follows the geometry, not the decomposition's meaning.
+
+---
+
+# Closeout rerun with verified inputs (2026-11-21)
+
+Gates: G-G1R in `docs/GATES.md` "Closeout gates" (identical thresholds and aggregation to G-G1; only the inputs are corrected). Conventions from the official code: `docs/MOVE2_CONVENTIONS.md`.
+Reuse of run 1 above is unchanged; run 1 stays valid as what it measured.
+
+## What was wrong with the inputs, and what was not
+
+- **Normals: not wrong.** The official repository never states the normal axes (only the prompt "Camera-space Normal"), so the axes were determined by the preregistered procedure: the official RGB -> X model's own normal prediction on our lit frames, compared with our camera space normals under all eight sign patterns (`docs/m2/rgbx_conv_result.json`, Kaggle kernel `wpr-cl-conv`).
+  Result: n_model = diag(1, -1, -1) n_OpenCV, median cosine 0.985 (0.972 on the third view), next best 0.832, accepted by the preregistered rule. This is exactly what run 1 had assumed. So the "assumed normal convention" confound named after run 1 is removed, and it was not a cause of the failure.
+- **Albedo, roughness, metallic:** consistent with the official loaders already (linear albedo, [0, 1] roughness and metallic). Data fact found while checking channel statistics (`runs/2026-11-21_154306_rgbx_input_stats`, interior fast_turn frame 40): the roughness buffer of our packs is constant (0.741) on all covered pixels, so the roughness channel carries no information in any of our runs, run 1 included.
+- **Irradiance:** run 1 left it out (zero latents). Closeout config (ii) supplies it: Cycles CPU render, diffuse direct + diffuse indirect light passes (colour excluded), 16 spp, OIDN denoised, same scene, lighting and cameras as the pack (`scripts/blender_irradiance.py`, Kaggle CPU kernels `wpr-cl-irr-*`, 450 frames), passed through the official EXR loader (`tonemapping=True, clamp=True`: exposure normalised to a 0.18 log-mean luminance, then clamped; after the loader the frame 40 channels have mean 0.72 / 0.66 / 0.52, max 1.0). The Blender lighting is a sun plus a sky: it is not FrameDiffuser's lighting and not "the truth" for this scene; it is a physically consistent diffuse lighting input.
+
+## G-G1R (i): corrected normals, no irradiance: **fails with valid inputs**
+
+Run `runs/2026-11-21_155952_gate_a_demod_rgbx_c1` (Kaggle T4 renders `runs/kaggle/cl-c1-*`, 150 frames x 2 seeds x 3 trajectories, DDIM 30 steps, same seeds as run 1; the decomposition is `scripts/gate_a_demod.py` unchanged).
+
+| trajectory | M1 (albedo x smooth shading share) | flicker share S_high (fine scale) | S_low | R |
+|---|---|---|---|---|
+| slow_forward | 0.809 | 0.098 | 0.337 | 0.562 |
+| fast_turn | 0.809 | 0.101 | 0.317 | 0.573 |
+| static | 0.779 | 0.145 | 0.272 | 0.577 |
+
+M1 >= 0.90 on 0 of 3, S_high >= 0.50 on 0 of 3: **fails**. The numbers reproduce run 1 to the third decimal (run 1: 0.809 / 0.809 / 0.780 and 0.097 / 0.101 / 0.144), which also shows that the Kaggle renders are reproducible (same seeds, same inputs).
