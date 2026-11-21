@@ -65,3 +65,37 @@ Run `runs/2026-11-21_155952_gate_a_demod_rgbx_c1` (Kaggle T4 renders `runs/kaggl
 | static | 0.779 | 0.145 | 0.272 | 0.577 |
 
 M1 >= 0.90 on 0 of 3, S_high >= 0.50 on 0 of 3: **fails**. The numbers reproduce run 1 to the third decimal (run 1: 0.809 / 0.809 / 0.780 and 0.097 / 0.101 / 0.144), which also shows that the Kaggle renders are reproducible (same seeds, same inputs).
+
+## G-G1R (ii): corrected normals + irradiance: **fails with valid inputs**
+
+Renders: local RTX 3070 (the Kaggle kernels `wpr-cl-c2-*` stayed in the queue for hours; the identical script `scripts/rgbx_render2.py` was run locally, same seeds, same 30 steps), `runs/rgbx_c2_local/<traj>/seed{0,1}_img`; decomposition `runs/2026-11-21_180657_gate_a_demod_rgbx_c2`.
+Irradiance is the Blender diffuse light pass through the official EXR loader (above). Frame 40 visual check (config i, ii seed 0, ii seed 1, base colour): the renders look like plausible lit versions of the scene; irradiance visibly changes the lighting; the windows, where the base colour is black, are filled with different invented outdoor content per seed.
+
+| trajectory | M1 | flicker share S_high | S_low | R | raw flicker |
+|---|---|---|---|---|---|
+| slow_forward | 0.768 | 0.145 | 0.130 | 0.714 | 0.0919 |
+| fast_turn | 0.788 | 0.129 | 0.180 | 0.685 | 0.0919 |
+| static | 0.749 | 0.186 | 0.128 | 0.681 | 0.1064 |
+
+M1 >= 0.90 on 0 of 3, S_high >= 0.50 on 0 of 3: **fails**. With irradiance the raw flicker drops (0.12 to 0.15 -> 0.09 to 0.11) and the albedo x smooth shading share goes slightly DOWN (0.78 to 0.81 -> 0.75 to 0.79): the extra input makes the model move further from the supplied albedo, not closer.
+
+## EXPLORATORY (not a gate): decomposition with the albedo RGB<->X predicts from its own output
+
+Same decomposition code, base colour replaced by the albedo that the official RGB -> X model predicts from the seed 0 output of each frame (30 steps; linear = png ** 2.2). Runs `runs/2026-11-21_164344_gate_a_demod_rgbx_c1_predalbedo` (i), `runs/2026-11-21_183217_gate_a_demod_rgbx_c2_predalbedo` (ii).
+
+| config / trajectory | M1 supplied -> predicted albedo | S_high flicker share | S_low | R |
+|---|---|---|---|---|
+| (i) slow_forward | 0.809 -> 0.879 | 0.098 -> 0.143 | 0.337 -> 0.568 | 0.562 -> 0.278 |
+| (i) fast_turn | 0.809 -> 0.910 | 0.101 -> 0.174 | 0.317 -> 0.655 | 0.573 -> 0.194 |
+| (i) static | 0.779 -> 0.829 | 0.145 -> 0.164 | 0.272 -> 0.456 | 0.577 -> 0.379 |
+| (ii) slow_forward | 0.768 -> 0.892 | 0.145 -> 0.245 | 0.130 -> 0.370 | 0.714 -> 0.380 |
+| (ii) fast_turn | 0.788 -> 0.911 | 0.129 -> 0.234 | 0.180 -> 0.496 | 0.685 -> 0.248 |
+| (ii) static | 0.749 -> 0.820 | 0.186 -> 0.212 | 0.128 -> 0.308 | 0.681 -> 0.472 |
+
+**Albedo gap (mean over the three trajectories, M1 predicted minus M1 supplied): +0.074 (config i), +0.106 (config ii).** Reading: part of the "not albedo x shading" share is the model drifting away from the supplied base colour (the assumption of the decomposition): with its own albedo M1 reaches 0.82 to 0.91 and the residual R share of the flicker drops from 0.56 to 0.71 to 0.19 to 0.47.
+But the flicker that leaves the residual lands in LOW frequency shading (S_low 0.31 to 0.66), not in fine scale shading (S_high 0.13 to 0.25, always below 0.5). So even with the benefit of the doubt on the albedo, the FrameDiffuser pattern (60 to 70% of the flicker in fine scale shading) is not found in RGB<->X. Caveats: the predicted albedo is itself a model estimate from the same output (it can absorb part of the shading, which would inflate M1), it comes from the seed 0 frame and is used for both seeds, and the prediction ran for 30 steps with one seed.
+
+## Final wording for Move 2
+
+**Fails with valid inputs** (G-G1R (i) and (ii)): with the normal convention determined from the official model and with irradiance supplied, the Gate A decomposition on RGB<->X outputs gives M1 0.75 to 0.81 (needs 0.90) and fine scale shading holds 0.10 to 0.19 of the flicker (needs 0.50) on all three Bistro interior trajectories. The finding "the flicker lives in fine scale shading the model regenerates" is a property of FrameDiffuser (or of autoregressive/history conditioned renderers), not shown to hold for a per frame renderer such as RGB<->X, where most of the flicker is in the residual (colour and content that does not follow the supplied albedo, including invented content behind windows) and, once its own albedo is used, in low frequency shading.
+What remains unverified: other scenes and prompts; the outdoor model; 50 steps instead of 30; irradiance in its training distribution (we give Blender sun and sky diffuse light, not photographs); a roughness channel that is constant in our packs.

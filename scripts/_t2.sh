@@ -1,3 +1,1 @@
-source ~/miniforge3/etc/profile.d/conda.sh
-conda install -y -n gs -c nvidia/label/cuda-12.1.0 nsight-compute 2>&1 | tail -8
-ls ~/miniforge3/envs/gs/bin | grep -i ncu; ls ~/miniforge3/envs/gs | head -20
+du -sh ~/miniforge3/pkgs 2>/dev/null; du -sh ~/.cache/pip 2>/dev/null; source ~/miniforge3/etc/profile.d/conda.sh; conda clean -a -y 2>&1 | tail -3; pip cache purge 2>&1 | tail -1; df -h / | tail -1
