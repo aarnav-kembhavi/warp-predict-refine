@@ -123,3 +123,32 @@ An earlier accelerated eval with the merged-LoRA-only UNet (`runs/2026-11-21_043
 ## 6. What this means for the paper claim
 
 GTAA as specified does not beat plain TAA on flicker; plain TAA remains the best post-decoder stabiliser we measured. The useful Move 1 results are systems results: 4.75x over B0 on a 3070 (the UNet acceleration changes the output by LPIPS 2e-5; the 3 step + fine tuned decoder frame is 0.98x the seed floor away from B0 on the interior and 2.74x on the exterior, whose decoder was not trained outdoors: median q_b0 of the raw chain in `runs/2026-11-21_033521_move1_int_both` and `runs/2026-11-21_035003_move1_ext_both`), the CUDA reprojection and GTAA kernels, and a negative result on geometry-aware history rejection.
+
+## 7. Closeout: TensorRT, repeated runs with confidence intervals (2026-11-21, local RTX 3070)
+
+Preregistered G-TRT (`docs/GATES.md`, Closeout gates): the TensorRT UNet is a speed number only; valid only if LPIPS vs fp16 eager at the same seed and inputs is <= 0.01.
+
+**What was built.** LoRA merged; UNet and ControlNet exported to ONNX (legacy exporter, opset 17, static shapes, fp16 weights) and built into fp16 TensorRT 10.9 engines with a 3 GB workspace (`scripts/trt_engines.py`; UNet engine 363 s to build, ControlNet 166 s; engines are specific to this GPU). `torch_tensorrt` and the ONNX Runtime TensorRT provider were not needed. The ONNX files were deleted afterwards to free disk (engines kept in `~/wpr_models/trt`).
+Plugged into `FrameDiffuser.denoise_from` by replacing `fd.unet.forward` and `fd.controlnet.forward` (`trt_engines.install`).
+Problem found and fixed: with both engines, the PyTorch UNet and ControlNet weights still on the GPU, the 8 GB card oversubscribed and the ControlNet stage took 3651 ms; moving the PyTorch copies to the CPU after installing the engines (2.7 GB free afterwards) fixed it (test runs `..._135557_move1_latency_trttest`, `..._141010_...`).
+The engine alone (isolated, events): UNet 1.83x faster than the eager UNet with unmerged LoRA, LPIPS vs eager max 2.4e-4 (`runs/2026-11-21_134219_trt_unet`); ControlNet engine 19.4 ms per call (eager ControlNet about 44 ms).
+
+**Repeated measurement.** 5 independent repeats (separate processes, group order rotated), `scripts/lat_repeats.sh`, aggregated by `scripts/lat_aggregate.py` (bootstrap, 2000 resamples of the 5 repeats, median and 95% interval; with n = 5 the interval is close to the min-max range), summary `docs/lat_repeats_summary.json`; run directories `runs/2026-11-21_*_move1_latency_rep{1..5}{A,B,C}`.
+Same protocol as section 4 (Bistro interior fast_turn, closed loop, 129 timed frames, p50 per repeat). Speedups are paired per repeat (B0 of repeat r over the configuration of repeat r).
+
+| quantity | median [95% CI] over 5 repeats |
+|---|---|
+| B0 (10 steps, full VAE) p50 | 2424.4 ms [2412.5, 2431.2] |
+| 3 steps + fine tuned TAESD (eager) p50 | 668.0 ms [666.6, 672.0]; 3.62x vs B0 [3.61, 3.64] |
+| full stack, torch.compile UNet (the run 1 stack) p50 | 510.4 ms [508.8, 511.7]; **4.74x vs B0 [4.72, 4.77]** |
+| **full stack, TensorRT UNet + ControlNet p50** | **380.5 ms [379.7, 383.6]; 6.35x vs B0 [6.32, 6.40]** |
+| UNet stage, eager unmerged (3 steps, stage timer) | 560.3 ms [557.7, 564.6] |
+| UNet stage, compile stack | 402.7 ms [401.3, 404.3] |
+| UNet stage, TensorRT stack | 309.3 ms [306.9, 310.5] |
+| **G-M2 recomputed**: UNet stage speedup, compile stack vs eager | **1.395x [1.379, 1.402]** (>= 1.3 holds over all 5 repeats) |
+| UNet stage speedup, TensorRT stack vs eager | 1.82x [1.80, 1.83] |
+| LPIPS vs fp16 eager, 3 step frames, max over 8 frames, compile stack / TensorRT stack | 2.4e-5 / 3.4e-4 |
+
+G-M2 (>= 1.3x, LPIPS <= 0.01) holds, and the thin margin worried about in run 1 is a statement about one early measurement: five repeats agree within 2% (CI 1.38 to 1.40). G-TRT: valid (3.4e-4 <= 0.01); number reported: 380.5 ms p50, 6.35x vs B0.
+Stage breakdown, TensorRT stack (instrumented medians of repeat 1, ms): UNet 309, ControlNet 100, TAESD-ft decode 25, encode 18, scheduler 7, GTAA 1.4, g-buffer 1.4. The stage timer synchronises per stage, so the instrumented total (about 470 ms) exceeds the uninstrumented p50 (380 ms); the UNet stage is 66% of the instrumented total.
+Caveats: (a) engines are fp16 with default tactics, no calibration or fp8; (b) the TensorRT stack frees the PyTorch UNet and ControlNet from the GPU (resident memory is lower, but the stack cannot fall back to eager without reloading); (c) during repeats 3 to 5 I also ran light CPU jobs (Kaggle downloads, a Blender-output packing job); the run to run spread stayed under 1.5% so no effect is visible, but it is not a clean-room measurement; (d) the speedup of the stage timer for TRT (1.82x) matches the isolated engine ratio (1.83x), so the instrumented stage is trustworthy here.
