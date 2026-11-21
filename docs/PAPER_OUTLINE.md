@@ -115,3 +115,38 @@ pack, and the model is evaluated outside its training domain.
 - A second asset pack, with at least one held-out scene for any decoder claim.
 - Several seeds for the main oracle runs.
 - The course rasterizer producing the G-buffers (Track G), which also closes the course deliverables.
+
+---
+
+# Closeout status of the paper (2026-11-21): which sections are final, and the source run of every figure and table
+
+Added after the Salvage and Closeout runs (CLAIMS sections G and H). The paper type is unchanged: an analysis and measurement paper with negative results; the systems result (stage breakdown, 6.35x with TensorRT) is a supporting contribution, not the headline. GTAA is a negative result and must not be written as a method.
+
+## Section status
+
+| Section | Status | Notes |
+|---|---|---|
+| 1 Introduction | pending (text) | content is settled; write after the contributions list is frozen |
+| 2 Related work | **pending** | DAGS read (HTML full text, `docs/NOVELTY_GTAA.md`); AlayaRenderer-Flash, RGBX-Next, Frozen History, RenderFlow, DiffusionRenderer not read in full: do not cite specifics from snippets |
+| 3 Setup | results final | model, scenes, protocol, seeds; add TensorRT/compile stack description (CLAIMS H2) |
+| 4 Measurement protocol | results final | EVAL_PROTOCOL.md, A1 to A5 |
+| 5 Decoder, TAA and stability | results final | D1 to D4; GTAA (CLAIMS S3) as the negative result that plain TAA is not improved by a geometry-aware clamp |
+| 6 Characterisation | results final | B1 to B4 |
+| 7 What does not work | results final | C1 to C5, GTAA (S3), Gate A (F) |
+| 7b Where the flicker lives (Gate A) and the second model | **results final for what was measured; wording depends on the Move 2 rerun** | FrameDiffuser: fine-scale shading holds 60 to 70% of the flicker; RGB<->X: CLAIMS S6, H5, H6 (does not hold, a different structure); final wording from `docs/MOVE2_RESULTS.md` |
+| 8 Systems (speed) | results final | stage breakdown, 4.74x compile stack and 6.35x TensorRT stack with CIs (H1, H2), kernels (S1, S2, H7) |
+| 9 Limitations | pending (text) | one asset pack, two scenes, one seed pair, 3x3 clamp only, no ncu counters, engines GPU specific, second model checked on one scene |
+| 10 Conclusion | pending (text) | |
+
+## Figures and tables with source run IDs (new or changed since the previous outline)
+
+| # | Figure / table | Source run(s) | Exists? |
+|---|---|---|---|
+| F9' | Stage breakdown bars: B0, 3 steps + TAESD-ft, + TAA, + GTAA, full stack compile, full stack TensorRT | `docs/lat_repeats_summary.json`; instrumented stage medians in `runs/2026-11-21_*_move1_latency_rep*` and `runs/2026-11-21_044839_move1_latency` | numbers yes; plot not drawn (redraw from the repeat runs; the old `docs/m2/stage_breakdown_3070.png` is B0 of an older run) |
+| T3 | Speed table with bootstrap CI (B0, k3+ft, compile stack, TensorRT stack; UNet stage speedups) | `docs/lat_repeats_summary.json` | table in `docs/MOVE1_RESULTS.md` section 7 |
+| T4 | GTAA vs plain TAA per scene (flicker reduction, q ratio, validity region error) and G-M1 verdict | `runs/2026-11-21_033521_move1_int_both`, `runs/2026-11-21_035003_move1_ext_both` (`gm1.json`) | table in `docs/MOVE1_RESULTS.md` section 2 |
+| F11 | Flicker / fidelity curve: plain TAA alpha 0.1/0.2/0.4 vs GTAA alpha 0.1/0.2/0.4, both scenes | same runs, `summary.json` medians | not drawn (numbers in MOVE1_RESULTS section 2) |
+| T5 | Kernel table: correctness (894 pairs), p50/p95 at 512 and 1080p, variants (fp32/fp64, coalescing, shared memory, fusion) | `runs/2026-11-21_032150_kernel_gate`, `runs/2026-11-21_141916_kernel_variants`, `runs/2026-11-21_141947_mem_peak_copy` | tables in `kernels/BENCH.md`, `kernels/NSIGHT.md` |
+| T6 | Gate A decomposition, FrameDiffuser vs RGB<->X (run 1, config i, config ii, predicted albedo) | `runs/2026-11-20_162030_gate_a_demod_indoor`, `runs/2026-11-21_053826_gate_a_demod_rgbx`, `runs/2026-11-21_155952_gate_a_demod_rgbx_c1`, config (ii) and predicted-albedo runs listed in `docs/MOVE2_RESULTS.md` | tables in CLAIMS F and MOVE2_RESULTS |
+| F12 | Rasterizer vs Blender, 10 views (IoU, depth, normals) per version | `runs/2026-11-21_054701_...`, `..._142403_...`, `..._142628_...`, `..._142823_raster_vs_blender` | table in `docs/RASTER_DRAFT.md` (branch exp/cuda-raster-draft); only as course material, not as a paper result |
+| F13 | RGB<->X render sample: base colour, two seeds (flicker source) | `runs/kaggle/m2-rgbx-fast_turn`, `runs/kaggle/cl-c1-fast_turn` | image strip not assembled |
