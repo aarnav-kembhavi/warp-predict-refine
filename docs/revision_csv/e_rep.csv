@@ -1,0 +1,7 @@
+traj,run,floor,feature,expected_sign,rho,ci_lo_block20,ci_hi_block20,passes_point_rule
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,single_s1,frac_disoccluded,1,0.5640864126599189,0.2711785291057855,0.6521838206021414,True
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,single_s1,depth_edge_density,1,0.5305682641868533,0.21129428574924994,0.637491766520985,True
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,single_s1,frac_valid,-1,-0.5414047668270294,-0.6565708883740133,-0.27382356031145955,True
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,median10,frac_disoccluded,1,0.6645749925866369,0.3543977582658678,0.753642094218909,True
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,median10,depth_edge_density,1,0.636328658782281,0.27556816465129647,0.7393757775592725,True
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,median10,frac_valid,-1,-0.6626417082258819,-0.7460953949437348,-0.42287082670422,True

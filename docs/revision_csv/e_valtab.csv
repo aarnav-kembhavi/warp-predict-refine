@@ -1,3 +1,9 @@
 traj,run,floor,n_used,freeze_pass_0.5x,freeze_pass_1.0x,freeze_pass_2.0x,blur_pass_0.5x,blur_pass_1.0x,blur_pass_2.0x,valid_0.5x,valid_1.0x,valid_2.0x
 int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,single_s1,149,0.0,0.040268456375838924,1.0,0.0,0.0,0.0,True,True,False
 int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,median10,149,0.0,0.026845637583892617,1.0,0.0,0.0,0.0,True,True,False
+int_static,2026-11-22_164741_rev_bistro_interior_static,single_s1,149,0.09395973154362416,0.8523489932885906,0.9932885906040269,0.0,0.0,0.0,True,False,False
+int_static,2026-11-22_164741_rev_bistro_interior_static,median10,149,0.040268456375838924,0.912751677852349,1.0,0.0,0.0,0.0,True,False,False
+ext_slow_forward,2026-11-22_185033_rev_bistro_exterior_slow_forward,single_s1,148,0.08783783783783784,0.4189189189189189,0.9797297297297297,0.0,0.0,0.033783783783783786,True,False,False
+ext_slow_forward,2026-11-22_185033_rev_bistro_exterior_slow_forward,median10,149,0.0,0.44966442953020136,0.9798657718120806,0.0,0.0,0.013422818791946308,True,False,False
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,single_s1,149,0.0,0.006711409395973154,0.08053691275167785,0.0,0.026845637583892617,0.11409395973154363,True,True,False
+ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,median10,149,0.0,0.0,0.053691275167785234,0.006711409395973154,0.013422818791946308,0.10067114093959731,True,True,False
