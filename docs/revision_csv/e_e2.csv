@@ -1,0 +1,7 @@
+traj,run,metric,floor,n_used,R3_median,R3_p10,R3_p90,frac_R3_below_1,D3_three_steps_within_floor,freeze_pass_0.5x,freeze_pass_1.0x,freeze_pass_2.0x,blur_pass_0.5x,blur_pass_1.0x,blur_pass_2.0x,valid_0.5x,valid_1.0x,valid_2.0x
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,lpips,single_s1,149,0.5956986534316978,0.5076805370088953,0.6741218347505242,1.0,True,0.0,0.040268456375838924,1.0,0.0,0.0,0.0,True,True,False
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,lpips,median10,149,0.5999338842069123,0.5337226465651883,0.6572043299511515,1.0,True,0.0,0.026845637583892617,1.0,0.0,0.0,0.0,True,True,False
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,dists,single_s1,149,0.6718026591823569,0.5223834945526585,0.8141755246912302,1.0,True,0.0,0.21476510067114093,1.0,0.0,0.0,0.0,True,False,False
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,dists,median10,149,0.6600084374586955,0.5658617315449878,0.7692117697457378,1.0,True,0.0,0.1342281879194631,1.0,0.0,0.0,0.0,True,False,False
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,rmse,single_s1,149,0.5711798423136052,0.4907769031561596,0.6269359518468619,1.0,True,0.0,0.040268456375838924,1.0,0.0,0.06040268456375839,1.0,True,True,False
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,rmse,median10,149,0.5717886541398378,0.5165493181944081,0.6134686746068551,1.0,True,0.0,0.013422818791946308,1.0,0.0,0.026845637583892617,1.0,True,True,False

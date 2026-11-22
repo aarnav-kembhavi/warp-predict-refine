@@ -22,9 +22,9 @@ from wpr.eval import references as ref
 
 sys.path.insert(0, str(C.REPO / "scripts"))
 from decoder_eval import gdec, taesd  # noqa: E402
-from revision_analyze import NEW, find_new  # noqa: E402
+from revision_analyze import find_new  # noqa: E402
 
-TURNS = {"ext_turn_A": "rev-ext-fta", "ext_turn_B": "rev-ext-ftb", "ext_turn_C": "rev-ext-ftc"}
+TURNS = {"ext_turn_A": "ext_turn_A", "ext_turn_B": "ext_turn_B", "ext_turn_C": "ext_turn_C"}
 
 
 @torch.no_grad()

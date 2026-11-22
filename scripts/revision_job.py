@@ -193,10 +193,13 @@ def main():
     ap.add_argument("--trajectory", required=True)
     ap.add_argument("--dec", required=True)
     ap.add_argument("--frames", type=int, default=150)
+    ap.add_argument("--pack", default=None, help="override cfg pack (local runs)")
     ap.add_argument("--skip-e3", action="store_true")
     ap.add_argument("--skip-e1", action="store_true")
     args = ap.parse_args()
     cfg = C.load_config(args.config)
+    if args.pack:
+        cfg["pack"] = args.pack
     conv = C.convention(cfg)
     fd = C.build_frame_diffuser(cfg)
     run_dir = runlog.new_run(f"rev_{cfg['scene']}_{args.trajectory}", dict(cfg, trajectory=args.trajectory, dec=args.dec, seeds=SEEDS, a_fast=A_FAST, frames=args.frames), args.config)

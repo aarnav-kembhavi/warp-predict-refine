@@ -1,0 +1,7 @@
+traj,run,floor,threshold,hist,mode_share,constant
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,single_s1,0.5x,"{""3"": 13, ""4"": 136}",0.912751677852349,True
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,single_s1,1.0x,"{""2"": 7, ""3"": 142}",0.9530201342281879,True
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,single_s1,2.0x,"{""2"": 148, ""3"": 1}",0.9932885906040269,True
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,median10,0.5x,"{""3"": 6, ""4"": 143}",0.959731543624161,True
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,median10,1.0x,"{""2"": 3, ""3"": 146}",0.9798657718120806,True
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,median10,2.0x,"{""2"": 149}",1.0,True

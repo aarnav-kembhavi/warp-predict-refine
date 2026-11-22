@@ -14,8 +14,33 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from wpr.eval.references import block_bootstrap_ci, spearman  # noqa: E402
+
+
+def spearman(x, y) -> float:  # same as wpr.eval.references.spearman (copied to keep this script free of torch)
+    from scipy.stats import spearmanr
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if np.nanstd(x) == 0 or np.nanstd(y) == 0:
+        return float("nan")
+    return float(spearmanr(x, y, nan_policy="omit").correlation)
+
+
+def block_bootstrap_ci(x, y, block: int = 10, n_boot: int = 2000, seed: int = 0, alpha: float = 0.05):  # copy of references.block_bootstrap_ci
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    n = len(x)
+    if n < 2 * block:
+        block = max(1, n // 4)
+    rng = np.random.default_rng(seed)
+    starts = np.arange(0, n - block + 1)
+    nb = int(math.ceil(n / block))
+    vals = []
+    for _ in range(n_boot):
+        idx = np.concatenate([np.arange(s, s + block) for s in rng.choice(starts, nb)])[:n]
+        r = spearman(x[idx], y[idx])
+        if r == r:
+            vals.append(r)
+    if not vals:
+        return float("nan"), float("nan")
+    return float(np.percentile(vals, 100 * alpha / 2)), float(np.percentile(vals, 100 * (1 - alpha / 2)))
 
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "docs" / "revision_csv"
@@ -33,15 +58,19 @@ OLD = {
     "ext_turn_B": "runs/kaggle/m2-oracle-ftb/runs/2026-11-19_205911_m2_oracle_bistro_ext_fast_turn_b",
     "ext_turn_C": "runs/kaggle/m2-oracle-c1/runs/2026-11-19_231624_m2_oracle_bistro_ext_fast_turn_c1",
 }
-NEW = {  # kaggle kernel name -> label
-    "rev-int-slow-forward": "int_slow_forward", "rev-int-fast-turn": "int_fast_turn", "rev-int-static": "int_static",
-    "rev-ext-sf": "ext_slow_forward", "rev-ext-st": "ext_static", "rev-ext-fta": "ext_turn_A", "rev-ext-ftb": "ext_turn_B", "rev-ext-ftc": "ext_turn_C",
+NEW = {  # label -> kaggle kernel names (attempt 2 = rev2-*; attempt 1 failed on the DISTS weights and produced no data)
+    "int_slow_forward": ["rev2-int-sf"], "int_fast_turn": ["rev2-int-ft"], "int_static": ["rev2-int-st"],
+    "ext_slow_forward": ["rev2-ext-sf"], "ext_static": ["rev2-ext-st"], "ext_turn_A": ["rev2-ext-fta"], "ext_turn_B": ["rev2-ext-ftb"], "ext_turn_C": ["rev2-ext-ftc"],
 }
 FEATS = {"frac_disoccluded": +1, "depth_edge_density": +1, "frac_valid": -1}
 
 
-def find_new(kernel):
-    hits = sorted(glob.glob(str(REPO / "runs" / "kaggle" / kernel / "runs" / "*rev_*")))
+def find_new(label_or_kernel):
+    names = NEW.get(label_or_kernel, [label_or_kernel])
+    hits = []
+    for k in names:
+        hits += glob.glob(str(REPO / "runs" / "kaggle" / k / "runs" / "*rev_*"))
+    hits = sorted(h for h in hits if (Path(h) / "floors.csv").exists())
     return Path(hits[-1]) if hits else None
 
 
@@ -68,8 +97,7 @@ def hist(a):
 
 def load(label):
     old = pd.read_csv(REPO / OLD[label] / "frames.csv")
-    kn = [k for k, v in NEW.items() if v == label][0]
-    d = find_new(kn)
+    d = find_new(label)
     if d is None:
         return None
     new = pd.read_csv(d / "floors.csv")

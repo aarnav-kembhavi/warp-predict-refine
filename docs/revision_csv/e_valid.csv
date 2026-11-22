@@ -1,0 +1,2 @@
+traj,run,old_run,max_abs_floor_s1,max_abs_k3,max_abs_freeze,max_abs_blur
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,runs/kaggle/m2-oracle-slow-forward/runs/2026-11-18_192858_m2_oracle_bistro_int_slow_forward,0.0,0.0,0.0,0.0

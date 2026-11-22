@@ -1,0 +1,9 @@
+traj,decision,single_s1,median10,changed
+int_slow_forward,D1 validity 0.5x,True,True,False
+int_slow_forward,D2 oracle constant 0.5x,True,True,False
+int_slow_forward,D1 validity 1.0x,True,True,False
+int_slow_forward,D2 oracle constant 1.0x,True,True,False
+int_slow_forward,D1 validity 2.0x,False,False,False
+int_slow_forward,D2 oracle constant 2.0x,True,True,False
+int_slow_forward,D3 R_3<1 on >=90% of frames,True,True,False
+int_slow_forward,frac R_3<1 moved by >5 pp,1.0,1.0,False

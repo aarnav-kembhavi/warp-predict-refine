@@ -1,0 +1,3 @@
+traj,run,floor,n_used,freeze_pass_0.5x,freeze_pass_1.0x,freeze_pass_2.0x,blur_pass_0.5x,blur_pass_1.0x,blur_pass_2.0x,valid_0.5x,valid_1.0x,valid_2.0x
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,single_s1,149,0.0,0.040268456375838924,1.0,0.0,0.0,0.0,True,True,False
+int_slow_forward,2026-11-22_152439_rev_bistro_interior_slow_forward,median10,149,0.0,0.026845637583892617,1.0,0.0,0.0,0.0,True,True,False
