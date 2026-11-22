@@ -1037,3 +1037,12 @@ Incidents:
 - Nsight Compute: ERR_NVGPUCTRPERM in WSL2, logged in `kernels/NSIGHT.md`.
 - Multi-file heredocs in the Bash tool failed repeatedly (parsing); files were written with the Write tool instead.
 - Latency repeats 3 to 5 overlapped with light CPU jobs (downloads, packing); spread stayed under 1.5%.
+
+## Paper figures (branch exp/paper-figs), `scripts/paper_figs/qual_figs.py`
+
+Frame index 50 on interior fast_turn and interior slow_forward (frac valid of the reprojection 49 to 50: fast_turn 0.662, slow_forward 0.811).
+- `paper/figs/qual_methods.png` (2400 x 1839). Crop boxes (x, y, 96 x 96 px of the 512 x 512 frame, chosen automatically by high frequency energy of B0 plus method disagreement, stride 16): fast_turn (80, 400), slow_forward (208, 128). Crops enlarged 3x, nearest neighbour.
+  - (a) B0 RE-RENDERED (closed loop from frame 0, seed 0, 10 steps, full VAE); it is bit identical to the saved Gate 3 frames (max abs 0 on u8 for both trajectories, `runs/2026-11-12_051825_gate3_bistro_int_fast_turn/frames/B0_0050.png`, `runs/2026-11-12_043738_gate3_bistro_int_slow_forward/frames/B0_0050.png`).
+  - (b) 3 steps + gdec_nog tiny decoder, (d) and (e) plain TAA a = 0.4 and 0.1: RE-RENDERED with the move1_eval protocol (history = B0 output t-1, own 8 bit chain, start from the shared frame 0), cache in `runs/paper_figs/cache`.
+  - (c) warm start N = 4 aligned pixel: REUSED, `.../frames/B2_N4_0050.png` of the two Gate 3 runs above.
+- `paper/figs/qual_decomposition.png` (2166 x 1155, Lanczos downsized from 2400 to stay under 3 MB). All REUSED: `data/gdec/<traj>/seed0_img/{00049,00050}.png` (4 step full VAE closed loop, the Gate A data); decomposition imported from `scripts/gate_a_demod.py`; heat map = mean over RGB of |O_t - W(O_{t-1})| in linear colour on valid pixels (Gate A validity mask), invalid grey, shared scale 0 to 0.068 (99th percentile of the pooled valid values of both rows); A x S_high shown as 0.5 + 4 x linear value.
