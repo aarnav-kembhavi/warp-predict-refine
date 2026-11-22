@@ -1,3 +1,7 @@
 traj,floor,all_three_pass
 ext_turn_A,single_s1,True
 ext_turn_A,median10,True
+ext_turn_B,single_s1,False
+ext_turn_B,median10,False
+ext_turn_C,single_s1,False
+ext_turn_C,median10,False

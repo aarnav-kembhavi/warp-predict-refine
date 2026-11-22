@@ -95,7 +95,8 @@ def main():
     out.append("## E6. Relative latency on a T4\n\n")
     lat = sorted(glob.glob(str(REPO / "runs" / "kaggle" / "*e6*" / "runs" / "*" / "latency_t4.json")))
     out.append("NOT AVAILABLE.\n\n" if not lat else "`%s`\n\n" % lat[-1])
-    (CSV / "..").resolve()
+    tail = REPO / "scripts" / "revision_final_text.md"
+    out.append(tail.read_text(encoding="utf-8") if tail.exists() else "")
     (REPO / "docs" / "REVISION_RESULTS.md").write_text("".join(out), encoding="utf-8")
     print("written", len("".join(out)))
 

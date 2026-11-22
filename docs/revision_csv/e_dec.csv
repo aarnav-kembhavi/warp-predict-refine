@@ -7,6 +7,14 @@ int_slow_forward,D1 validity 2.0x,False,False,False
 int_slow_forward,D2 oracle constant 2.0x,True,True,False
 int_slow_forward,D3 R_3<1 on >=90% of frames,True,True,False
 int_slow_forward,frac R_3<1 moved by >5 pp,1.0,1.0,False
+int_fast_turn,D1 validity 0.5x,True,True,False
+int_fast_turn,D2 oracle constant 0.5x,False,True,True
+int_fast_turn,D1 validity 1.0x,True,True,False
+int_fast_turn,D2 oracle constant 1.0x,True,True,False
+int_fast_turn,D1 validity 2.0x,True,True,False
+int_fast_turn,D2 oracle constant 2.0x,True,True,False
+int_fast_turn,D3 R_3<1 on >=90% of frames,True,True,False
+int_fast_turn,frac R_3<1 moved by >5 pp,1.0,1.0,False
 int_static,D1 validity 0.5x,True,True,False
 int_static,D2 oracle constant 0.5x,False,False,False
 int_static,D1 validity 1.0x,False,False,False
@@ -23,6 +31,14 @@ ext_slow_forward,D1 validity 2.0x,False,False,False
 ext_slow_forward,D2 oracle constant 2.0x,False,False,False
 ext_slow_forward,D3 R_3<1 on >=90% of frames,True,True,False
 ext_slow_forward,frac R_3<1 moved by >5 pp,0.9797297297297297,0.9865771812080537,False
+ext_static,D1 validity 0.5x,False,True,True
+ext_static,D2 oracle constant 0.5x,False,False,False
+ext_static,D1 validity 1.0x,False,False,False
+ext_static,D2 oracle constant 1.0x,False,False,False
+ext_static,D1 validity 2.0x,False,False,False
+ext_static,D2 oracle constant 2.0x,False,False,False
+ext_static,D3 R_3<1 on >=90% of frames,True,True,False
+ext_static,frac R_3<1 moved by >5 pp,0.9722222222222222,0.9727891156462585,False
 ext_turn_A,D1 validity 0.5x,True,True,False
 ext_turn_A,D2 oracle constant 0.5x,False,False,False
 ext_turn_A,D1 validity 1.0x,True,True,False
@@ -31,4 +47,22 @@ ext_turn_A,D1 validity 2.0x,False,False,False
 ext_turn_A,D2 oracle constant 2.0x,False,False,False
 ext_turn_A,D3 R_3<1 on >=90% of frames,True,True,False
 ext_turn_A,frac R_3<1 moved by >5 pp,0.9932885906040269,0.9932885906040269,False
+ext_turn_B,D1 validity 0.5x,True,True,False
+ext_turn_B,D2 oracle constant 0.5x,False,False,False
+ext_turn_B,D1 validity 1.0x,True,True,False
+ext_turn_B,D2 oracle constant 1.0x,False,False,False
+ext_turn_B,D1 validity 2.0x,False,False,False
+ext_turn_B,D2 oracle constant 2.0x,False,False,False
+ext_turn_B,D3 R_3<1 on >=90% of frames,True,True,False
+ext_turn_B,frac R_3<1 moved by >5 pp,0.9280575539568345,0.9485294117647058,False
+ext_turn_C,D1 validity 0.5x,True,True,False
+ext_turn_C,D2 oracle constant 0.5x,False,False,False
+ext_turn_C,D1 validity 1.0x,True,True,False
+ext_turn_C,D2 oracle constant 1.0x,False,True,True
+ext_turn_C,D1 validity 2.0x,False,True,True
+ext_turn_C,D2 oracle constant 2.0x,False,True,True
+ext_turn_C,D3 R_3<1 on >=90% of frames,True,True,False
+ext_turn_C,frac R_3<1 moved by >5 pp,0.9731543624161074,0.9865771812080537,False
 ext_turn_A,"D4 replication rule (3 features |rho|>=0.4, expected signs)",True,True,False
+ext_turn_B,"D4 replication rule (3 features |rho|>=0.4, expected signs)",False,False,False
+ext_turn_C,"D4 replication rule (3 features |rho|>=0.4, expected signs)",False,False,False

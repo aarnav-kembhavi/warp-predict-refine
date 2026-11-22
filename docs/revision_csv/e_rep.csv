@@ -5,3 +5,15 @@ ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,single_s1,frac_valid,
 ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,median10,frac_disoccluded,1,0.6645749925866369,0.3543977582658678,0.753642094218909,True
 ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,median10,depth_edge_density,1,0.636328658782281,0.27556816465129647,0.7393757775592725,True
 ext_turn_A,2026-11-22_183142_rev_bistro_exterior_fast_turn,median10,frac_valid,-1,-0.6626417082258819,-0.7460953949437348,-0.42287082670422,True
+ext_turn_B,2026-11-22_211749_rev_bistro_exterior_fast_turn_b,single_s1,frac_disoccluded,1,-0.031012447943366245,-0.32720974033575123,0.24666535701475178,False
+ext_turn_B,2026-11-22_211749_rev_bistro_exterior_fast_turn_b,single_s1,depth_edge_density,1,0.049698343308905164,-0.251060242869037,0.3266926163295885,False
+ext_turn_B,2026-11-22_211749_rev_bistro_exterior_fast_turn_b,single_s1,frac_valid,-1,-0.061374743907871315,-0.41001369863698706,0.27028750443534033,False
+ext_turn_B,2026-11-22_211749_rev_bistro_exterior_fast_turn_b,median10,frac_disoccluded,1,-0.0769665295377246,-0.41684009425960966,0.29047458342197546,False
+ext_turn_B,2026-11-22_211749_rev_bistro_exterior_fast_turn_b,median10,depth_edge_density,1,0.036909066425684776,-0.2990022254350305,0.4218150353358554,False
+ext_turn_B,2026-11-22_211749_rev_bistro_exterior_fast_turn_b,median10,frac_valid,-1,-0.18380293728050276,-0.47643230277083737,0.2236614735405222,False
+ext_turn_C,2026-11-22_195313_rev_bistro_exterior_fast_turn_c1,single_s1,frac_disoccluded,1,0.20730759380316066,-0.04536914013256677,0.46652962516033897,False
+ext_turn_C,2026-11-22_195313_rev_bistro_exterior_fast_turn_c1,single_s1,depth_edge_density,1,0.15555234900979864,-0.15633273192382915,0.4555391887946465,False
+ext_turn_C,2026-11-22_195313_rev_bistro_exterior_fast_turn_c1,single_s1,frac_valid,-1,-0.33093493514712535,-0.4641975604936575,-0.016330144422755048,False
+ext_turn_C,2026-11-22_195313_rev_bistro_exterior_fast_turn_c1,median10,frac_disoccluded,1,0.25705322268001174,0.030781721459829905,0.44959711595705887,False
+ext_turn_C,2026-11-22_195313_rev_bistro_exterior_fast_turn_c1,median10,depth_edge_density,1,0.137784899756078,-0.10755482899542836,0.38030359395643054,False
+ext_turn_C,2026-11-22_195313_rev_bistro_exterior_fast_turn_c1,median10,frac_valid,-1,-0.3451831135426831,-0.5274764801387979,-0.005462094862883292,False
