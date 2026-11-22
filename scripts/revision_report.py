@@ -94,7 +94,15 @@ def main():
         out.append("### Does fine scale > smooth hold on slow_forward and static?\n\n" + md(pd.DataFrame(rows)))
     out.append("## E6. Relative latency on a T4\n\n")
     lat = sorted(glob.glob(str(REPO / "runs" / "kaggle" / "*e6*" / "runs" / "*" / "latency_t4.json")))
-    out.append("NOT AVAILABLE.\n\n" if not lat else "`%s`\n\n" % lat[-1])
+    if not lat:
+        out.append("NOT AVAILABLE.\n\n")
+    else:
+        import json
+        d = json.loads(Path(lat[-1]).read_text())
+        rd_ = Path(lat[-1]).parent.name
+        out.append("Run directory `runs/kaggle/rev-e6-t4/runs/%s` (%s, labelled T4; never compared with 3070 numbers). Interior fast_turn, 129 timed frames per pass, passes alternate B0, fast, B0, fast. Fast stack = 3 steps, TAESD encode, gdec_nog decode, plain accumulation a = 0.4, eager.\n\n" % (rd_, d["gpu"]))
+        out.append(md(pd.DataFrame(d["passes"])))
+        out.append("B0 / fast p50 ratio per pair: %s; median %.2f.\n\n" % (", ".join("%.2f" % x for x in d["ratio_pairs"]), d["ratio_median"]))
     tail = REPO / "scripts" / "revision_final_text.md"
     out.append(tail.read_text(encoding="utf-8") if tail.exists() else "")
     (REPO / "docs" / "REVISION_RESULTS.md").write_text("".join(out), encoding="utf-8")

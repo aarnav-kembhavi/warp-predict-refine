@@ -500,7 +500,16 @@ Run directory: `2026-11-22_203824_rev_e5_sweep`. The (8, 1e-3) row reproduces th
 
 ## E6. Relative latency on a T4
 
-NOT AVAILABLE.
+Run directory `runs/kaggle/rev-e6-t4/runs/2026-11-22_230312_rev_e6_t4_latency` (Tesla T4, labelled T4; never compared with 3070 numbers). Interior fast_turn, 129 timed frames per pass, passes alternate B0, fast, B0, fast. Fast stack = 3 steps, TAESD encode, gdec_nog decode, plain accumulation a = 0.4, eager.
+
+| kind | n | p50 | p99 |
+|---|---|---|---|
+| B0 | 129 | 2178 | 2221 |
+| fast | 129 | 618.7 | 665.6 |
+| B0 | 129 | 2184 | 2234 |
+| fast | 129 | 617.3 | 652.3 |
+
+B0 / fast p50 ratio per pair: 3.52, 3.54; median 3.53.
 
 
 ## 7. Deviations and decisions (logged, none changes a preregistered criterion)
@@ -541,3 +550,4 @@ NOT AVAILABLE.
 | Gate A: flicker is fine scale shading (S_high above S_low on slow and static) | E5: holds at all 9 configurations | **Supports** (robust to radius and epsilon) |
 | Gate A explained share M1 >= 0.9 | E5: 0.945 to 1.007 everywhere | **Supports** |
 | LPIPS-based validity conclusions are metric independent | E2 | **Weakens** (RMSE cannot reject BLUR at 0.5x, DISTS invalidates 1x more often); **supports** R_3 < 1 |
+| Latency of the fast stack relative to B0 | E6 (T4, interior fast_turn, 129 frames, alternating passes): B0 p50 2177.9 and 2184.3 ms, fast stack (eager, no TensorRT) 618.7 and 617.3 ms, ratio 3.52 and 3.54 (median 3.53), T4 only | **Supports** the relative speedup (eager 3.6x on the 3070: 3.63x in MOVE1_RESULTS; the two GPUs agree to about 3%, not a like-for-like comparison) |

@@ -37,3 +37,4 @@
 | Gate A: flicker is fine scale shading (S_high above S_low on slow and static) | E5: holds at all 9 configurations | **Supports** (robust to radius and epsilon) |
 | Gate A explained share M1 >= 0.9 | E5: 0.945 to 1.007 everywhere | **Supports** |
 | LPIPS-based validity conclusions are metric independent | E2 | **Weakens** (RMSE cannot reject BLUR at 0.5x, DISTS invalidates 1x more often); **supports** R_3 < 1 |
+| Latency of the fast stack relative to B0 | E6 (T4, interior fast_turn, 129 frames, alternating passes): B0 p50 2177.9 and 2184.3 ms, fast stack (eager, no TensorRT) 618.7 and 617.3 ms, ratio 3.52 and 3.54 (median 3.53), T4 only | **Supports** the relative speedup (eager 3.6x on the 3070: 3.63x in MOVE1_RESULTS; the two GPUs agree to about 3%, not a like-for-like comparison) |
