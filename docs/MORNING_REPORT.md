@@ -1,88 +1,30 @@
-# MORNING_REPORT.md: overnight run 2026-11-12 (PROVISIONAL)
+G-G1R (i) no irradiance: fails with valid inputs (M1 0.78 to 0.81, S_high flicker share 0.10 to 0.15; `runs/2026-11-21_155952_gate_a_demod_rgbx_c1`)
+G-G1R (ii) with irradiance: fails with valid inputs (M1 0.75 to 0.79, S_high 0.13 to 0.19; `runs/2026-11-21_180657_gate_a_demod_rgbx_c2`)
+EXPLORATORY albedo gap: M1 with RGB<->X's own predicted albedo minus M1 with the supplied albedo = +0.074 (i), +0.106 (ii); flicker moves into low-frequency shading, S_high stays 0.13 to 0.25 (not a gate)
+TENSORRT: full stack 380.5 ms p50 [95% CI 379.7, 383.6], 6.35x vs B0 [6.32, 6.40] (B0 2424.4 ms [2412.5, 2431.2]); LPIPS vs fp16 eager 3.4e-4 (valid); 5 repeats
+G-M2 recomputed with CI: UNet stage speedup 1.395x [1.379, 1.402] (compile stack, LPIPS 2.4e-5); TensorRT UNet stage 1.82x [1.80, 1.83]
+NSIGHT: fallback (ncu blocked in WSL2: ERR_NVGPUCTRPERM); fp64 hypothesis CONFIRMED by experiment (fp32 geometry 4.9x to 6.4x faster; fp64 variants compute-bound at 17 to 26% of the measured 421 GB/s, fp32 variants bandwidth-bound); no counter data (occupancy, stalls, instruction mix NOT measured)
+G-R1: pass on the 10 gate views (IoU 10/10, depth 9/10, normals 10/10) but it is a development-set pass; 12 other views: 12/12, 8/12, 11/12; rasterizer is still a draft (Track G owns the final one)
+DAGS: read in full from the arXiv HTML (PDF text not extractable); partial overlap unchanged
 
-Everything below is provisional. No gate was signed, nothing was made public, git history was not
-rewritten, nothing was force pushed, no data was deleted. Full timeline: `docs/NIGHT_LOG.md`.
-Repo: `github.com/aarnav-kembhavi/warp-predict-refine` (**PRIVATE**), `main` pushed.
+## What changed against run 1
+- Move 2 is now a clean negative for the FrameDiffuser flicker finding on RGB<->X: the "assumed normal convention" confound did not exist (official model's own prediction gives diag(1,-1,-1), what run 1 used), and adding irradiance did not help. Final wording: fails with valid inputs. The exploratory test says part of the miss is the model leaving the supplied albedo (gap +0.07 to +0.11), but the extra flicker lands in low-frequency shading, not fine-scale shading.
+- Speed: the compile stack is 4.74x [4.72, 4.77] (run 1: 4.75x), the TensorRT stack 6.35x. Whole stack numbers are medians of 5 repeats; the G-M2 margin worry of run 1 is gone (CI 1.38 to 1.40).
+- The mean data fact worth knowing: the roughness channel of our packs is constant (0.741), so roughness carries no information in any run.
 
-## 1. What ran, what was skipped
+## Blocked / not done
+- Nsight Compute counters (needs a Windows driver setting and administrator rights; not changed by me). `scripts/ncu_target.py ncu` is ready to run on a machine where counters work.
+- Kaggle GPU kernels `wpr-cl-c2-*` stayed QUEUED for 2+ hours; config (ii) was rendered locally instead. If they start later they are redundant.
+- Albedo texture sampling in the rasterizer (not done); vertex tangent smoothing; the rasterizer was tuned on its own evaluation views.
+- torch_tensorrt and ONNX Runtime TensorRT EP were not needed (plain TensorRT worked).
 
-| Step | Status |
-|---|---|
-| 1 Decisions in GATES.md | Done (delta 0.126 / 0.063, shared seed, fp16, Gate 0 unsigned). |
-| 2 Input sensitivity | Done on Crytek Sponza; repeated on Bistro interior after the Gate 3 runs (`runs/2026-11-12_073025_p0_input_sensitivity_bistro_int`). |
-| 3 Assets | Done in time (04:35). **Bistro (CC BY 4.0)** replaces Crytek Sponza; Intel Sponza rejected (conflicting licence header). 0C rerun; new `docs/img/gate0_frames.png`. Needed WSL RAM raised to 20 GB (approved by you before the night). |
-| 4 INTERFACES v1 + pack | Done. `docs/INTERFACES.md` v1 draft; pack `data/seq/bistro_interior/{slow_forward,fast_turn,static}`, 150 frames each, float depth/normals/basecolor/roughness/metallic, OpenCV poses, `fd/` PNGs. **Size 4.4 GB.** |
-| 5 Reference code | Done: fd_wrapper (GPU tensors), PyTorch `reproject()` (6/6 analytic tests incl. PSNR > 35 dB exactness and static 100% valid), warp_start, metrics (LPIPS/PSNR/SSIM, valid/invalid split), flicker. Sanity checks (a) bit-identical and (b) static N=2 close to previous frame: **pass**. |
-| 6 Gate 3 runs | Done, all 11 methods x 3 trajectories x 150 frames, no failures. Tables, plots, contact sheet in `docs/gate3/`. |
-| 7 Oracle preview | Done at full stride on all three trajectories. |
-| 8 Repo prep | Done: read only `docs/PUBLIC_AUDIT.md`, README, LICENSE (MIT), THIRD_PARTY, .gitignore, smoke test, HARDWARE, CONTRIBUTIONS, explorations/, results/, CODEOWNERS (draft), PR template; private repo created and pushed. Not done (waits for "go public"): branch protection, labels. |
+## Decided without asking (details in SESSION_LOG.md, Closeout section)
+Normal-axis determination procedure and its accept rule (committed before it ran); RGB->X at 512 px; 30 steps; Blender irradiance settings (16 spp, denoised); local rendering for config (ii) after Kaggle stayed queued; PyTorch weights moved to CPU after installing TensorRT engines; normal-map resolution 1024 for the rasterizer; deleting only files I created when the disk filled.
 
-Skipped / not done: drift guard (Phase 4 item, not in tonight's list); exterior scene in Gate 3 (pack
-is interior only); full timing protocol (timings are indicative).
+## INCIDENT: disk
+C: fell to 4.6 GB free and the WSL VHD got I/O errors (read-only filesystem) once. Recovered by deleting files I created and restarting WSL; nothing from earlier sessions was removed. `data/kaggle` holds about 20 GB of old dataset staging zips that look removable (I did not touch them). Free space is about 4 to 6 GB now: free more before the next large download.
 
-## 2. Input sensitivity verdict
-
-On Crytek Sponza indoors the model uses **the base colour and practically nothing else from the
-G-buffer**: base colour to mid grey changes the output by 9.6x the seed floor; normals, roughness,
-metallic, depth and irradiance each change it by less than the seed does (irradiance: no measurable
-effect). Bistro interior gives the same answer: base colour 7.4x the floor, normals 0.049 against
-0.055 for the seed alone, everything else at or below 0.02. Outdoors (Bistro exterior, DowntownWest), the depth channel does
-matter in the 0C check (constant depth clearly worse).
-
-## 3. Provisional Gate 3: does warp start beat from-noise at equal steps?
-
-**No. On every trajectory and at both deltas, B2 (warp start) is further from the baseline than B1
-(from noise) at equal steps.** Mean LPIPS vs B0 at N = k = 4:
-
-| Trajectory | B1 k=4 | B2 N=4 | B1 frames within 0.126 / 0.063 | B2 frames within 0.126 / 0.063 |
-|---|---|---|---|---|
-| slow_forward | 0.053 | 0.296 | 100% / 93% | 0% / 0% |
-| fast_turn | 0.029 | 0.296 | 100% / 100% | 0% / 0% |
-| static | 0.149 | 0.553 | 16% / 5% | 3% / 1% |
-
-- By the plan's rules this is **fail type 1** on the moving trajectories (B1 k=4 is within delta,
-  and even below the 0.107 closed-loop seed floor) **and fail type 2** (B2 shows artifacts and
-  drift; on static it collapses into coloured blocks, see `docs/gate3/gate3_contact.jpg`).
-- B2 has lower flicker than B0 everywhere, consistent with it copying its own warped past.
-- Ablations at N = 4: unaligned conditioning is much closer to B0 (0.095 / 0.065 / 0.557) but
-  still worse than B1; the latent space warp is worst on moving trajectories (0.670 / 0.571).
-- Speed: B1 and B2 cost the same at equal steps (1.18 s vs 1.19 s at 4 steps, B0 2.42 s).
-
-## 4. Oracle preview
-
-From the same warped start (previous frame = B0 output), at delta 0.126: slow_forward needs N >= 8
-on 96% of frames, fast_turn on 100%, static on 1% (N = 2 suffices on 99%). At delta 0.063 the moving
-trajectories need N >= 8 on 100%. That is the plan's "no headroom" signal for moving cameras. Even
-N = 10 with aligned conditioning differs from B0 by about 0.08 on moving trajectories. Spearman of
-geometry features with oracle N: |rho| <= 0.42, mostly <= 0.29; nowhere near the 0.5 of Gate 4.
-
-## 5. Decisions waiting for you
-
-1. **Gate 0**: look at `docs/img/gate0_frames.png` (Bistro interior + exterior) and the input
-   sensitivity tables in `docs/GATES.md`. Sign or not.
-2. **Gate 3 (provisional evidence)**: by the plan this would be fail type 1 and type 2. Options per
-   PLAN.md: pivot to Track B, write a characterization study, or first try the untested levers
-   (drift guard, unaligned B2 at all N, region anchoring, warped irradiance, other fills, outdoor
-   scene). This is a team meeting item (TEAM_PLAN Section 7: "If Gate 3 fails, stop and meet the
-   same day").
-3. **Licence**: LICENSE is MIT, as you chose in the dialog before the night. Confirm.
-4. **History rewrite**: the Crytek Sponza render (9.2 MB, commit `b5994f1`) must leave the history
-   before going public; the replacement image `43c7409` is a 14.9 MB PNG that should also be swapped
-   for a JPEG. Rewrite + force push to the private repo, or start the public repo from a clean
-   snapshot? See `docs/PUBLIC_AUDIT.md`.
-5. **Go public**: only after 4. Then branch protection, labels (track-g, track-d, track-e,
-   exploration, gate), CODEOWNERS handles for Persons 2 and 3.
-6. **Choices made on your behalf tonight** (all in NIGHT_LOG.md with reasons): Bistro interior as the
-   pack scene and its viewpoints; automatic street viewpoint for the exterior; validity thresholds
-   (tau_d 0.02, tau_n 30 deg, tau_c 0.08, untuned); invalid-pixel fill = base colour x median gain;
-   latent warp z0 = 0 in non-valid blocks; separate noise / VAE generators (B0 draws a different
-   noise sample than in Phase 0); frame 0 shared by all methods; pushed the private repo with the
-   Crytek image still in history; sky injection from the previous output for outdoor scenes.
-7. **Team items**: share the 4.4 GB pack; INTERFACES v1 needs agreement (note: OpenCV camera there
-   vs OpenGL in the current `camera.py`, Track G to switch); Persons 2 and 3 GitHub handles.
-
-## Known problems
-
-- WSL: after the restart systemd spins at about 100% of one core; a zombie python process (PID
-  367) exists; harmless for GPU work.
-- The 14.9 MB PNG in commit `43c7409` (see decision 4).
+## The three most important things for the humans
+1. Free disk on C: (about 20 GB in `data/kaggle`, check what is still needed) before anything else runs; WSL is one large download away from failing again.
+2. Decide the paper's second-model paragraph: "the flicker-in-fine-scale-shading finding holds for FrameDiffuser and was not found in RGB<->X (fails with valid inputs; exploratory: flicker is in low-frequency shading once its own albedo is used)". Check it on one more model or scene if the paper will claim generality. Also read AlayaRenderer-Flash and RGBX-Next fully before citing them.
+3. Track G: take the CUDA kernels and the rasterizer (branch `exp/cuda-raster-draft`, G-R1 passes on the development views) as a starting point, run `ncu` where counters are enabled, add albedo texture sampling, and present them as theirs only after checking them. Tell the PAGP examiner about TensorRT (6.35x) and the kernel study.

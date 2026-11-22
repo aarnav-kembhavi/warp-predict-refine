@@ -313,3 +313,59 @@ Consequences for the project (Claude Code's reading, for the team to discuss):
 1. The geometry is not what the network renders from. That does not touch the method: reprojection and validity come from our float depth buffer, not from the network's input channels.
 2. It may matter for H3 (aligned versus unaligned conditioning). If the model leans on the previous frame and the base colour, feeding it a correctly warped previous frame could matter more than any G-buffer channel.
 3. For the report: the pretrained model on out of domain scenes behaves roughly like "base colour plus previous frame to image". This should be stated as a threat to validity.
+
+## Salvage gates (preregistered 2026-11-21, before any Salvage run; never edited afterwards)
+
+Branches: exp/cuda-kernels, exp/move1-systems, exp/move2-generality, exp/cuda-raster-draft, all from
+exp/measurement-v2. Gates and metrics below are copied from the overnight brief and are fixed. The
+clarifications marked "pre-run note" only say how an undefined word is measured; they were written
+before any kernel, GTAA output or Move 2 output existed.
+
+- **G-K1 reprojection kernel.** Max abs error vs the verified PyTorch reference (`src/wpr/reproject/reproject.py`)
+  <= 1e-4 (fp32) on the warped image; validity mask agreement >= 99.9% of pixels; p50 runtime faster than the
+  reference on the local 3070.
+- **G-K2 GTAA kernel.** Fused kernel matches its own PyTorch reference (`gtaa_ref.py`) to <= 1e-3 max abs error.
+- **G-M1 GTAA quality**, Bistro interior AND exterior, same seeds per frame, flicker and quality metrics as
+  defined in `docs/EVAL_PROTOCOL.md`:
+  (a) flicker reduction >= plain TAA's flicker reduction (existing TAA implementation, unchanged);
+  (b) error inside disoccluded regions (validity mask = 0) lower than plain TAA by >= 10% relative;
+  (c) per-frame quality ratio to the seed floor no worse than plain TAA;
+  (d) FREEZE and BLUR sanity baselines must FAIL the same tests, or the test is invalid.
+- **G-M2 UNet acceleration.** UNet stage speedup >= 1.3x vs fp16 eager; output LPIPS vs fp16 eager at the same
+  seed and same inputs <= 0.01.
+- **G-G1 generality.** Second model, Gate A definitions reused exactly (`scripts/gate_a_demod.py`). Replicates if
+  albedo x smooth-shading share >= 90% AND fine-scale shading holds >= 50% of flicker. Partial if one holds.
+  Fails if neither holds.
+
+Pre-run notes (operationalisation only, no threshold changed):
+1. "Plain TAA" = `scripts/decoder_eval.py` / `scripts/decoder_flicker_openloop.py` TAA: exponential blend
+   `out = a*cur + (1-a)*warp(prev_out)` on valid pixels, `out = cur` on invalid pixels, with the exact reference
+   reprojection. GTAA is compared with plain TAA at the SAME alpha (0.1 default; 0.2 and 0.4 also reported).
+2. Plain TAA already rejects invalid pixels (alpha = 1) with the same validity mask GTAA uses. Therefore inside
+   validity = 0 both output the current frame and (b) is expected to tie at 0% improvement, i.e. to FAIL. It is
+   run and reported as defined; it is not redefined. A supplementary (non-gate) number on the one pixel boundary
+   ring of the mask is reported separately and labelled supplementary.
+3. "Error" for (b) and "per-frame quality ratio to the seed floor" for (c): LPIPS (AlexNet) of the method output
+   against the same-seed, same-history raw (un-accumulated) frame, divided by the per-frame seed floor from
+   EVAL_PROTOCOL.md; (b) uses the mean per-pixel LPIPS map over validity = 0 pixels. "Flicker reduction" =
+   1 - flicker(method)/flicker(raw), flicker as in EVAL_PROTOCOL.md. FREEZE and BLUR are passed through the
+   same four tests; if either passes (a)-(c) on > 10% of frames the test is reported invalid.
+4. Latency is measured only on the local RTX 3070, nothing else running on it. Kaggle T4 numbers are never
+   quoted next to it.
+5. Vast.ai: the brief's budget cap was left as the literal placeholder "<CAP>". Treated as USD 0: no Vast.ai
+   instance is created in this run.
+6. If G-M1 or G-K* are reported "blocked" it means the measurement could not be produced, not that it failed.
+
+## Closeout gates (preregistered 2026-11-21, before any Closeout run; never edited afterwards)
+
+Branch exp/closeout from the tip of exp/cuda-kernels (6d9b530). The Salvage gates above are not changed.
+
+- **G-M1 (GTAA) is closed as a negative result.** No retuning of GTAA, its clamp or its alpha in this run.
+- **G-G1R** (Move 2 rerun with corrected inputs): identical thresholds and definitions to G-G1: replicates if albedo x smooth-shading share (M1) >= 0.90 AND the fine-scale shading share of flicker (M2 flicker, S_high) >= 0.50; partial if exactly one holds; fails if neither holds.
+  Aggregation as fixed in docs/SESSION_LOG.md for G-G1 (medians per trajectory, a condition holds if it holds on at least 2 of 3 trajectories). Only the INPUTS to RGB<->X are corrected (conventions read from its official code and README only,
+  never chosen by looking at metrics or image quality). The decomposition (`scripts/gate_a_demod.py`) is unchanged. Two configurations, identical frames, seeds and protocol: (i) corrected normals, no irradiance; (ii) corrected normals + irradiance.
+  Final wording for Move 2 is one of: replicates / partial / fails with valid inputs / no valid test.
+- **G-TRT**: the TensorRT UNet is reported as a speed number only, no pass/fail on speed. Validity condition: LPIPS vs fp16 eager at the same seed and inputs <= 0.01; otherwise the number is not reported.
+- **G-R1**: the rasterizer meets the PLAN.md Phase 1 criteria on >= 9 of 10 views (the same 10 views as `runs/2026-11-21_054701_raster_vs_blender`: interior fast_turn and slow_forward, frames 0, 30, 60, 100, 140) for EACH of: coverage IoU > 0.995; depth relative error < 1e-3 on >= 99.5% of pixels; median normal angular error < 1 degree.
+
+Pre-run notes: (1) the exploratory albedo-gap test (2d) is not a gate. (2) CIs for latency are bootstrap (2000 resamples) over >= 5 repeated runs. (3) No Vast.ai instance is created.

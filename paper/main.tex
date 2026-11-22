@@ -1,0 +1,210 @@
+% DRAFT. Every number is taken from docs/CLAIMS.md (tag results-v1); the run directory is in a comment beside it.
+% Citations are placeholders (TODO: check each against its PDF and add the .bib); no reference details are asserted here.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,hyperref,xcolor}
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+\graphicspath{{../docs/m2/}{../docs/gate3/}}
+
+\title{Measuring an Autoregressive G-buffer Diffusion Renderer:\\
+What It Uses, How Many Steps It Needs, and Why Closed-Loop LPIPS Misleads}
+\author{\TODO{authors}}
+\date{Draft, results frozen at tag \texttt{results-v1}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study FrameDiffuser, an autoregressive diffusion renderer driven by G-buffers, on two scenes of one asset pack
+(Bistro interior and exterior) outside the model's training domain. Our main contribution is a measurement protocol:
+seed-floor rulers computed from the same history, and two sanity baselines (FREEZE, BLUR) that every threshold must
+reject. A fixed threshold against a stochastic baseline accepts a frozen frame on a static camera. Under the corrected
+ruler, the model uses base colour and nothing else above seed noise, three denoising steps from noise stay within seed noise
+indoors, and this gives a 2.50$\times$ speedup. Geometry features (disocclusion, depth edges) do not predict the per-frame
+step need indoors or on slow outdoor motion. On one fast outdoor turn they did ($|\rho|$ 0.53 to 0.56), but a
+preregistered replication on a valid new turn gave 0.16 to 0.33 and failed; we report a weak, sign-consistent
+signal with an inflated first estimate. Warp start, transported noise, feature caching, guided decoding and learned temporal
+decoding give no gain over simple baselines (TAA).
+\end{abstract}
+
+\section{Introduction}
+Real-time neural rendering from G-buffers is attractive because a rasterizer supplies exact geometry, but diffusion
+renderers run at about one frame per second. We ask where exact geometry can help an autoregressive diffusion renderer.
+Our answer is: less than expected, and the standard ruler would have told us otherwise.
+Contributions:
+\begin{enumerate}
+\item A same-history measurement protocol with validity checks (Section~\ref{sec:protocol}).
+\item A characterisation of what the model uses (Section~\ref{sec:uses}).
+\item The step-count result and a preregistered, failed replication of a geometry predictor (Sections~\ref{sec:steps}, \ref{sec:geom}).
+\item Negative results with mechanisms (Section~\ref{sec:neg}).
+\end{enumerate}
+
+\section{Related work}
+\TODO{Write after checking each source against its PDF. Groups: diffusion G-buffer renderers (FrameDiffuser, RenderFlow, AlayaRenderer-Flash); warped noise (How I Warped Your Noise, Go-with-the-Flow, Warped Diffusion, CameraNoise); caching (DeepCache, WorldCache, ReFrame); tiny autoencoders (TAESD); temporal stability metrics (tLPIPS, flicker). The earlier survey notes (FABLE.md at commit e0627d6) were summary-based and are not to be cited as verified.}
+
+\section{Setup}
+\textbf{Model.} SD~1.5 with ControlNetEx and ControlLoRA (FrameDiffuser); UniPC with 10 steps is the baseline B0; fp16; the same seed per frame for every method.
+\textbf{Scenes.} Bistro interior (Hillside weights) and exterior street (DowntownWest weights), CC BY 4.0; G-buffers rendered in Blender, reprojection by a PyTorch reference.
+\textbf{Trajectories.} slow\_forward, fast\_turn and static, 150 frames each (149 scored).
+\textbf{Hardware.} Local timings on an RTX 3070 Laptop, Kaggle runs on a T4; the two are never compared with each other.
+
+\section{Evaluation protocol}\label{sec:protocol}
+\paragraph{Seed floor.} LPIPS between two samples of the same renderer from the same history with different seeds. The closed-loop seed floor is 0.107 and the same-history floor is 0.063, so a closed-loop comparison is dominated by seed divergence (1.7$\times$)
+% A1: runs/2026-11-11_233330_p0_hillside_sponza_fp16_noise_floor (Sponza, 50 frames)
+\TODO{one scene only (Sponza, retired asset)}.
+\paragraph{R$_k$.} The step effect (LPIPS between $k$ steps and the 10-step reference from the same history) divided by the seed floor;
+oracle $k$ at multiplier $m$ is the smallest $k$ with effect $\le m\times$ floor.
+\paragraph{Sanity baselines.} FREEZE (show the previous frame) and BLUR ($\sigma$ 2 px). A threshold is \emph{invalid} if FREEZE passes it on $>10\%$ of frames.
+The old ruler ($\delta=0.126$, twice the same-history floor) accepts a frozen frame on a static camera: static FREEZE R median 0.85, passing 1$\times$ on 85\% and 2$\times$ on 99\% of frames
+% A2: runs/kaggle/m2-oracle-static/runs/2026-11-18_192856_m2_oracle_bistro_int_static
+.
+Under the corrected ruler FREEZE invalidates 2$\times$ on slow\_forward and 1$\times$ and 2$\times$ on static; BLUR never passes; only 0.5$\times$ is valid on every indoor trajectory
+% A3: runs/kaggle/m2-oracle-slow-forward/runs/2026-11-18_192858_..., m2-oracle-fast-turn/runs/2026-11-18_192900_..., m2-oracle-static/runs/2026-11-18_192856_... (analysis.json)
+.
+\paragraph{Temporal metrics.} On geometrically valid pixels, tLPIPS rejects FREEZE under motion (fast\_turn 0.367) but not on a static camera (0.0066, flicker 0)
+% A4: runs/kaggle/m2-oracle-fast-turn/..., runs/kaggle/m2-oracle-static/...
+; the base-colour flicker floor is 0.0129 (fast\_turn), 0.0160 (slow\_forward), 0.0000 (static)
+% A5: same runs
+. Fidelity and temporal metrics must be read together.
+\paragraph{Static ruler limit.} On a static camera the ruler is weak: outdoor static is invalid at every threshold (FREEZE passes 15\%, 65\%, 93\% at 0.5$\times$, 1$\times$, 2$\times$)
+% runs/kaggle/m2-oracle-st/runs/2026-11-19_222356_m2_oracle_bistro_ext_static
+and is reported descriptively only.
+\begin{figure}[h]\centering\includegraphics[width=.9\linewidth]{rk_indoor.png}
+\caption{R$_k$ indoors, with FREEZE and BLUR medians. % runs/kaggle/m2-oracle-*/runs/*/frames.csv
+\TODO{redraw as a distribution of FREEZE and BLUR R against the thresholds, per trajectory (partial figure exists)}}\end{figure}
+
+\section{What the model uses}\label{sec:uses}
+Indoors the model uses base colour and nothing else above seed noise: base colour is 7.4$\times$ the seed difference, normals 0.77$\times$, metallic, depth, roughness and irradiance $\le$ 0.31$\times$
+% B1: runs/2026-11-12_073025_p0_input_sensitivity_bistro_int (30 frames); Sponza repeat runs/2026-11-12_030425_p0_input_sensitivity
+(30 frames, one trajectory, two scenes agree).
+Outdoors: base colour 7.05$\times$, depth (per-frame mean) 0.74$\times$, normals 0.66$\times$, the rest $\le$ 0.06$\times$
+% B2: runs/2026-11-19_005728_m2_input_sensitivity_bistro_ext
+.
+A wrong global depth scale changes the output (constant white depth: 0.468 vs 0.369 against the frame-0 Cycles stand-in), but spatial depth structure does not (constant mean depth: 0.74$\times$)
+% B3: runs/2026-11-12_043102_p0c_bistro_ext_depth_constant_white, ..._043021_p0c_bistro_ext_far400, B2 run; 16 frames, frame 0 only
+.
+The loop is stable only when the initial noise is decorrelated from the previous output: with fixed noise it freezes and collapses (fast\_turn flicker 0.170 at $\alpha$ 0.8 vs 0.030 for B0)
+% B4: runs/2026-11-16_201814_x_noise_transport_fast_turn, runs/kaggle/lab-noise/runs/* (old ruler, 50 frames, T4)
+.
+\begin{figure}[h]\centering\includegraphics[width=.6\linewidth]{ext_contact_6.jpg}\caption{Outdoor contact sheet. % runs/2026-11-12_043359_p0_downtownwest_bistro_ext_gate0
+}\end{figure}
+
+\section{How many steps?}\label{sec:steps}
+Indoors, step count matters beyond seed noise only below three steps (Bistro interior, 3$\times$149 frames).
+Two steps exceed the seed floor on 95\% to 97\% of frames; three stay within it on 94\% to 100\%; four on 100\%.
+\begin{table}[h]\centering\small
+% C3 / Step 2 verdict. Runs: runs/kaggle/m2-oracle-slow-forward/runs/2026-11-18_192858_m2_oracle_bistro_int_slow_forward,
+% runs/kaggle/m2-oracle-fast-turn/runs/2026-11-18_192900_m2_oracle_bistro_int_fast_turn,
+% runs/kaggle/m2-oracle-static/runs/2026-11-18_192856_m2_oracle_bistro_int_static
+\begin{tabular}{lccc}\toprule
+ & slow\_forward & fast\_turn & static\\\midrule
+R$_{k=2}$ & 1.42 (1.14--1.60) & 1.39 (1.17--1.65) & 1.98 (1.31--2.90)\\
+R$_{k=3}$ & 0.60 (0.51--0.67) & 0.62 (0.48--0.71) & 0.62 (0.39--0.87)\\
+R$_{k=4}$ & 0.33 (0.28--0.37) & 0.33 (0.23--0.40) & 0.27 (0.14--0.34)\\\bottomrule
+\end{tabular}
+\caption{Median (p10--p90) of R$_k$, indoors, 149 frames each. Fraction of frames with R$_k<1$ at $k=3$: 100\%, 100\%, 94.0\%.}
+\end{table}
+Oracle $k$ at 0.5$\times$ is a 3-versus-4 flip: modal value on 91\% (slow\_forward), 87\% (fast\_turn), 78\% (static) of frames; it is constant ($\ge$90\%) on slow\_forward only.
+Speed: on the 3070 (fp16, fast\_turn, 129 timed frames) B0 takes 2374.6 ms p50 and $k{=}3$ with the full VAE 950.4 ms, i.e.\ 2.50$\times$ (same run)
+% D4: runs/2026-11-19_032344_m2_speed_fast_turn, runs/2026-11-19_041756_m2_speed_b0check_fast_turn, docs/m2/stage_breakdown_3070.png
+.
+This is the known ``few steps suffice'' result \TODO{cite AlayaRenderer-Flash, RenderFlow after checking}.
+\begin{figure}[h]\centering\includegraphics[width=.9\linewidth]{rk_outdoor.png}\caption{R$_k$ outdoors. % runs/kaggle/m2-oracle-ext-sf2/..., runs/kaggle/m2-oracle-ext-ft/...
+}\end{figure}
+
+\section{Does geometry predict the step need?}\label{sec:geom}
+\textbf{Indoors: no.} Preregistered bar: $|\rho|\ge0.5$ with a 95\% block-bootstrap CI excluding 0. No feature meets it; the largest is fast\_turn fraction valid versus R$_{k=3}$, +0.44 [+0.15, +0.68]
+% C2: the three indoor oracle runs above
+. Static has constant features.
+\textbf{Outdoor slow\_forward: no.} Only 0.5$\times$ is valid; best feature +0.24 [+0.10, +0.43]
+% C2o: runs/kaggle/m2-oracle-ext-sf2/runs/2026-11-18_214802_m2_oracle_bistro_ext_slow_forward
+.
+\textbf{Outdoor fast\_turn: a first estimate that was inflated.} Three features met the bar against oracle $k$ at 0.5$\times$: fraction disoccluded +0.56, depth edge density +0.53, fraction valid $-$0.54
+% runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn
+; with Politis--White blocks (21 frames) the CIs are [+0.25, +0.65], [+0.19, +0.64], [$-$0.66, $-$0.26]
+% runs/2026-11-19_233042_m2_replication_prep_ci
+. Of 123 correlations computed, 9 reached $|\rho|\ge0.5$, all on this trajectory, against 0.56 expected under a circular-shift null (0.50 on this trajectory)
+% runs/2026-11-19_233101_m2_replication_prep_chance
+; the nine are three collinear features, i.e.\ about one piece of evidence. Post hoc, the effect vanishes after removing a 21-frame running mean: a view-segment effect from one trajectory and one seed.
+
+\textbf{Preregistered replication (failed).} Rule fixed before any new run: features fraction disoccluded, depth edge density, fraction valid; pass iff on a new outdoor turn each has the original's sign, $|\rho|\ge0.4$ and a block-bootstrap CI excluding 0, deciding target oracle $k$ at 0.5$\times$.
+The first new turn (fast\_turn\_b) was a weak test (32 of 150 frames all sky; max disocclusion 0.022) and failed. A final attempt then fixed validity criteria before choosing a viewpoint
+(at most 5 all-sky frames, max disocclusion $\ge$ 0.06, disocclusion std $\ge$ half the original's) and selected the candidate from G-buffer statistics only.
+\begin{table}[h]\centering\small
+% runs: original runs/kaggle/m2-oracle-ext-ft/runs/2026-11-19_093100_m2_oracle_bistro_ext_fast_turn;
+% fast_turn_b runs/kaggle/m2-oracle-ftb/runs/2026-11-19_205911_m2_oracle_bistro_ext_fast_turn_b;
+% C1 runs/kaggle/m2-oracle-c1/runs/2026-11-19_231624_m2_oracle_bistro_ext_fast_turn_c1
+\begin{tabular}{lccc}\toprule
+ & original & fast\_turn\_b & C1 (final)\\\midrule
+all-sky frames (valid $\le5$) & 0 & 32 & 0\\
+disocc.\ max (valid $\ge$0.06) & 0.108 & 0.022 & 0.162\\
+disocc.\ std (valid $\ge$0.01755) & 0.035 & 0.006 & 0.035\\
+valid test & yes & no & yes\\
+disoccluded vs oracle 0.5$\times$ & +0.56 [+0.25,+0.65] & $-$0.06 [$-$0.35,+0.20] & +0.21 [$-$0.05,+0.47]\\
+depth edges vs oracle 0.5$\times$ & +0.53 [+0.19,+0.64] & +0.02 [$-$0.29,+0.27] & +0.16 [$-$0.15,+0.45]\\
+fraction valid vs oracle 0.5$\times$ & $-$0.54 [$-$0.66,$-$0.26] & $-$0.09 [$-$0.41,+0.21] & $-$0.33 [$-$0.46,$-$0.02]\\
+pass rule & -- & fail & fail\\\bottomrule
+\end{tabular}
+\caption{The three outdoor turns. Render device: original local CUDA, the others Kaggle CPU (features agree, Spearman 1.0000, max abs diff $\le$ 5.7e-5; FrameDiffuser output differs by LPIPS 6e-6).}
+\end{table}
+\textbf{Reading.} On the valid new turn the signs agree with the original but $|\rho|$ shrinks from about 0.55 to 0.16--0.33, below the bar; two of three intervals include 0. The result is \emph{not replicated}. The data support at most a weak, sign-consistent signal whose first estimate was inflated.
+\textbf{Implication for a controller.} Oracle $k$ is a one-step flip, and on a valid new turn no geometry feature exceeds $|\rho|\approx0.3$ with it, so a controller that picks the step count from these features has little to work with; a fixed three steps is the supported choice. No controller was evaluated, so a gain is not measured.
+\begin{figure}[h]\centering\includegraphics[width=.8\linewidth]{forest_outdoor.png}\caption{Feature vs R$_{k=3}$ and oracle $k$, outdoor. % runs/kaggle/m2-oracle-ext-ft/...
+\TODO{forest plot for the replication turns not drawn; the table above is the source}}\end{figure}
+
+\section{What does not work}\label{sec:neg}
+\textbf{Warp start} (begin denoising from the reprojected previous frame) loses to from-noise sampling at equal steps: the B2/B1 LPIPS ratio at $N{=}4$ is 5.6 / 10.2 / 3.7 on slow\_forward / fast\_turn / static, with artefacts on all; tone matching does not fix it (LPIPS stays 0.28)
+% C1: runs/2026-11-12_043738_gate3_bistro_int_slow_forward, ..._051825_..._fast_turn, ..._055924_..._static; scripts/x_tone_check.py on runs/2026-11-16_201814_...
+.
+\textbf{Transported noise.} Warped or world-anchored noise is not a flicker fix: fast\_turn flicker 0.0301 $\to$ 0.0244 at +0.08 LPIPS; on slow\_forward and static the output diverges (0.27 / 0.47 LPIPS) and slow\_forward flicker rises (0.0374 vs 0.0231)
+% B5: runs/kaggle/lab-noise/runs/* (old ruler, 50 frames)
+.
+\textbf{Feature caching.} On fast\_turn (3070) k4 XFXF is 0.050 at 546 ms vs k3 0.054 at 546 ms; on slow\_forward and static (T4) 0.054 / 0.122 at about 760 ms vs 0.076 / 0.136 at 790 ms; all differences are below the seed floor
+% C4: runs/2026-11-16_204206_x_lab_xframe2_fast_turn, runs/kaggle/lab-xframe/runs/*, runs/kaggle/lab-cache/runs/*
+.
+\textbf{Guided tiny decoder.} Validation LPIPS 0.0455 for the G-buffer guided decoder against 0.0431 (earlier control) and 0.0442 (finished control) without G-buffers; stock TAESD 0.0580
+% C5: data/gdec/gdec.pt.json; control runs/kaggle/m2-gdec-nog-t025/runs/gdec/gdec_nog.gdec.json (0.0442). Earlier control log in FABLE.md at e0627d6
+\TODO{CLAIMS C5 cites 0.0431 and 0.0442 for the control; reconcile before submission}.
+
+\textbf{Decoders and TAA.}
+Fine-tuned TAESD is closer to the full VAE than stock (indoor fast\_turn LPIPS 0.0415 vs 0.0553; outdoor 0.0603 vs 0.0634)
+% D1: runs/kaggle/m2-dec-int/runs/2026-11-18_214940_m2_decoders_bistro_int_kaggle_fast_turn, runs/kaggle/m2-dec-ext/runs/2026-11-18_214824_m2_decoders_bistro_ext_kaggle_slow_forward
+and gives $k{=}3$ at 655.1 ms p50 versus 950.4 ms with the full VAE (1.54$\times$, same run)
+% D4: runs/2026-11-19_032344_m2_speed_fast_turn
+. A temporal decoder never goes below the full VAE + TAA curve (Table~\ref{tab:dec}).
+\begin{table}[h]\centering\small
+% Open loop: runs/2026-11-19_094105_m2_decoder_flicker_openloop_fast_turn. Closed loop: runs/kaggle/m2-dec-int/runs/2026-11-18_214940_m2_decoders_bistro_int_kaggle_fast_turn
+\begin{tabular}{lcccc}\toprule
+decoder & flicker (open) & LPIPS (open) & flicker (closed) & LPIPS (closed)\\\midrule
+full VAE & 0.0269 & 0 & 0.0274 & 0\\
+full VAE + TAA 0.4 & 0.0119 & 0.0554 & 0.0114 & 0.0543\\
+full VAE + TAA 0.2 & 0.0070 & 0.0950 & 0.0062 & 0.0915\\
+full VAE + TAA 0.1 & 0.0040 & 0.1276 & 0.0034 & 0.1215\\
+stock TAESD & 0.0277 & 0.0571 & 0.0289 & 0.0553\\
+fine-tuned TAESD & 0.0249 & 0.0438 & 0.0261 & 0.0415\\
+temporal $\lambda$ 0.25 & 0.0242 & 0.0420 & 0.0255 & 0.0398\\
+temporal $\lambda$ 1 & 0.0224 & 0.0451 & 0.0243 & 0.0428\\
+temporal $\lambda$ 4 & 0.0132 & 0.0990 & 0.0187 & 0.0873\\\bottomrule
+\end{tabular}
+\caption{Indoor held-out fast\_turn; LPIPS is against the full VAE decode of the same latent. Base-colour flicker floor (closed loop) 0.0129.}\label{tab:dec}
+\end{table}
+At equal flicker TAA's LPIPS is lower: open loop 0.010 vs 0.042 ($\lambda$ 0.25), 0.017 vs 0.045 (1), 0.051 vs 0.099 (4); closed loop 0.006 vs 0.040, 0.011 vs 0.043, 0.030 vs 0.087.
+Caveats: the flicker metric favours TAA; TAA at $\alpha\le0.2$ goes below the base-colour flicker floor (ghosting).
+Reusing the previous latent as the ControlLoRA condition (no VAE encode) holds indoors (flicker 0.0269 vs 0.0274) and fails outdoors (fine-tuned TAESD LPIPS +68\%)
+% D3: runs/kaggle/m2-dec-int/..., runs/kaggle/m2-dec-ext/...
+.
+\begin{figure}[h]\centering\includegraphics[width=.8\linewidth]{dec_indoor_fast_turn.png}\caption{Fidelity vs flicker, indoor fast\_turn. % runs/kaggle/m2-dec-int/...
+}\end{figure}
+\begin{figure}[h]\centering\includegraphics[width=.8\linewidth]{stage_breakdown_3070.png}\caption{Stage breakdown on the 3070. % runs/2026-11-19_032344_m2_speed_fast_turn
+\TODO{redraw with the re-checked B0 (run 2026-11-19\_041756 b0check); this plot shows the slowed B0}}\end{figure}
+
+\section{Limitations}
+One asset pack (Bistro) and two scenes; the model runs outside its training domain and the weights are environment specific (Hillside indoors, DowntownWest outdoors); no ground truth, so every claim is relative to the model's own samples;
+G-buffers come from Blender, not the course rasterizer; one seed for the main oracle runs; B4, B5 and C4 use the old ruler and 50 frames; the static-camera ruler is weak (Section~\ref{sec:protocol});
+the geometry predictor was tested on three outdoor turns only; the B0-to-fastest-path speedup of about 3.6$\times$ crosses runs and is an estimate only.
+Missing figures: \TODO{F1 pipeline diagram; F7 noise correlation vs stability (data exists); T2 caching table (data exists); F10 frame strip; oracle-k histograms}.
+
+\section{Conclusion}
+A same-history ruler with FREEZE and BLUR checks changes what can be concluded: three steps suffice indoors, the model reads base colour, and geometry features give at most a weak outdoor signal that did not replicate. Simple baselines (a fixed step count, TAA) are the supported choices.
+
+\end{document}

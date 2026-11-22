@@ -34,7 +34,7 @@ def load_pack(path, n_frames: int | None = None, device="cpu") -> PackSequence:
     n = len(poses) if n_frames is None else min(n_frames, len(poses))
     gbs = []
     for i in range(n):
-        ld = lambda d: torch.from_numpy(np.load(path / d / f"{i:05d}.npy"))  # noqa: E731
+        ld = lambda d: torch.from_numpy(np.load(path / d / f"{i:05d}.npy").astype(np.float32))  # noqa: E731
         depth = ld("depth")
         gbs.append(GBuffer(depth=depth, normal=ld("normal"), basecolor=ld("basecolor"),
                            roughness=ld("roughness")[None], metallic=ld("metallic")[None],

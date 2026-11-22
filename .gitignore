@@ -40,3 +40,8 @@ __pycache__/
 .vscode/
 .idea/
 .DS_Store
+
+# Secrets (Kaggle tokens etc.): never committed
+.env
+.env.*
+kaggle.json

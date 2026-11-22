@@ -46,6 +46,8 @@ def parse_args():
     ap.add_argument("--sun-strength", type=float, default=4.0)
     ap.add_argument("--world-strength", type=float, default=1.0)
     ap.add_argument("--frames", type=int, default=None, help="render only the first N poses")
+    ap.add_argument("--start", type=int, default=0, help="first pose index to render (chunked renders)")
+    ap.add_argument("--stop", type=int, default=None, help="one past the last pose index to render (chunked renders); meta.json is written only when the range reaches the last pose")
     ap.add_argument("--final-first-only", action="store_true",
                     help="render the lit reference only for frame 0 (the frame 0 stand-in)")
     return ap.parse_args(argv)
@@ -254,7 +256,10 @@ def main():
     scene.camera = cam_ob
 
     w2c_list = poses["w2c"][: args.frames] if args.frames else poses["w2c"]
+    stop = args.stop if args.stop is not None else len(w2c_list)
     for i, w2c in enumerate(w2c_list):
+        if i < args.start or i >= stop:
+            continue
         c2w_gltf = Matrix(w2c).inverted()
         cam_ob.matrix_world = GLTF_TO_BLENDER @ c2w_gltf
         scene.frame_set(i)
@@ -283,6 +288,9 @@ def main():
             bpy.ops.render.render(write_still=True)
         print(f"[info] frame {i} done", flush=True)
 
+    if stop < len(w2c_list):
+        print(f"[info] chunk {args.start}..{stop} done, no meta.json")
+        return
     meta = dict(poses)
     meta["w2c"] = w2c_list
     meta.update(

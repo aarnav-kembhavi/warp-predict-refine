@@ -1,0 +1,29 @@
+# EXPLORATORY lab config (see scripts/lab_run.py).
+name: x_lab_noise
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [fast_turn, slow_forward, static]
+frames: 50
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+contact_frames: [10, 25, 49]
+variants:
+  - {name: B0, steps: 10}
+  - {name: k10_warp, steps: 10, noise: warp}
+  - {name: k10_world, steps: 10, noise: world}
+  - {name: k10_warp_a07, steps: 10, noise: warp, alpha: 0.7}
+  - {name: k10_fixed_a05, steps: 10, noise: fixed, alpha: 0.5}
+  - {name: k10_fixed_a08, steps: 10, noise: fixed, alpha: 0.8}
+  - {name: k4_FFFF, steps: 4}
+  - {name: k4_warp, steps: 4, noise: warp}
+  - {name: k4_world, steps: 4, noise: world}
+  - {name: k3_warp, steps: 3, noise: warp}
+  - {name: k4_FSFS_warp, steps: 4, plan: FSFS, noise: warp}

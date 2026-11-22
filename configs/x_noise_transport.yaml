@@ -1,0 +1,24 @@
+# EXPLORATORY (branch exp/noise-transport): geometry transported initial noise.
+name: x_noise_transport
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [fast_turn, slow_forward, static]
+frames: 50
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+world_scale: 1.0
+policies: [iid, fixed, warp, world]
+methods:
+  - {name: B0, kind: noise, steps: 10}
+  - {name: B1_k4, kind: noise, steps: 4}
+  - {name: B2u_N4, kind: warp, steps: 4, aligned: false}
+  - {name: B2a_N4, kind: warp, steps: 4, aligned: true}
+contact_frames: [10, 25, 49]

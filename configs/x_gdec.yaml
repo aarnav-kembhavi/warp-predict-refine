@@ -1,0 +1,34 @@
+# EXPLORATORY lab config (see scripts/lab_run.py).
+name: x_gdec
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [fast_turn, slow_forward, static]
+frames: 50
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+steps: 10
+exposure: auto
+convention:
+  depth_far: 400.0
+deltas: {primary: 0.126, strict: 0.063}
+contact_frames: [10, 25, 49]
+# gdec data / training (scripts/gdec_make_data.py, gdec_train.py). Held out trajectory: fast_turn.
+data_trajectories: [slow_forward, static, fast_turn]
+train_trajectories: [slow_forward, static]
+val_trajectories: [fast_turn]
+data_seeds: [0, 1]
+data_steps: 4
+data_frames: 150
+val_stride: 5
+gdec: data/gdec/gdec.pt
+variants:
+  - {name: B0, steps: 10}
+  - {name: k4_FFFF, steps: 4}
+  - {name: k4_taesd, steps: 4, vae: taesd}
+  - {name: k4_gdec, steps: 4, vae: gdec}
+  - {name: k4_gdec_latcond, steps: 4, vae: gdec, cond: latent}
+  - {name: k4_latcond, steps: 4, cond: latent}
+  - {name: k3_gdec_latcond, steps: 3, vae: gdec, cond: latent}

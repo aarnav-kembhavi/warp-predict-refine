@@ -104,8 +104,11 @@ def main():
         r, t = w2c_cv[i][:3, :3], w2c_cv[i][:3, 3]
         pw = (pc - t) @ r
         e = np.linalg.norm(pw - f["position"].numpy()[vv, uu], axis=1) / np.maximum(z, 1e-6)
-        errs.append((float(e.max()), float(np.percentile(e, 99.9))))
-        if i % 25 == 0:
+        if len(e):  # a frame with no geometry at all (open sky) has nothing to check
+            errs.append((float(e.max()), float(np.percentile(e, 99.9))))
+        else:
+            print(f"frame {i}: no hit pixels (all sky), unprojection check skipped", flush=True)
+        if i % 25 == 0 and len(e):
             print(f"frame {i}/{n}: unprojection rel err max {e.max():.2e} p99.9 {np.percentile(e, 99.9):.2e}", flush=True)
 
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
@@ -120,7 +123,7 @@ def main():
         "fd_convention": conv.__dict__,
         "reference_exposure": exposure,
         "reference_note": "linear lit Cycles render of frame 0; stand-in for FrameDiffuser's frame 0, not ground truth",
-        "unprojection_check": {"max_rel_err": max(e[0] for e in errs), "max_p999_rel_err": max(e[1] for e in errs)},
+        "unprojection_check": {"max_rel_err": max(e[0] for e in errs), "max_p999_rel_err": max(e[1] for e in errs), "frames_checked": len(errs)},
         "bytes": size,
     }
     (out / "meta.json").write_text(json.dumps(pack_meta, indent=1))

@@ -1,0 +1,19 @@
+# measurement-v2, Step 2: indoor oracle from the same history (docs/EVAL_PROTOCOL.md).
+name: m2_oracle_bistro_int
+pack: data/seq/bistro_interior
+scene: bistro_interior
+trajectories: [slow_forward, fast_turn, static]
+frames: 150
+resolution: 512
+env: Hillside
+prompt: "Interior of a modern apartment at night, bright ambient lighting from lamps, contemporary furniture, warm atmosphere"
+precision: fp16
+seed: 0
+seed_alt: 1
+steps: 10
+ks: [1, 2, 3, 4, 6, 8]
+exposure: auto
+convention:
+  depth_far: 400.0
+sky_inject: none
+contact_frames: [20, 75, 140]
