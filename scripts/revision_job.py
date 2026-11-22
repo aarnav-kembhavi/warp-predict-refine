@@ -50,8 +50,27 @@ def sample_grid(img, grid):
     return F.grid_sample(img[None], grid[None], mode="bilinear", padding_mode="border", align_corners=False)[0]
 
 
+def ensure_dists_weights():
+    """DISTS_pytorch loads sys.prefix/weights.pt; on Kaggle pip does not put it there, so copy or download it."""
+    import glob
+    import os
+    import shutil
+    import urllib.request
+    dst = os.path.join(sys.prefix, "weights.pt")
+    if os.path.exists(dst):
+        return
+    cands = glob.glob("/usr/local/**/DISTS_pytorch/**/weights.pt", recursive=True) + glob.glob("/usr/local/weights.pt") + glob.glob("/usr/**/weights.pt", recursive=False)
+    if cands:
+        shutil.copy(cands[0], dst)
+        print("DISTS weights copied from", cands[0], flush=True)
+    else:
+        urllib.request.urlretrieve("https://github.com/dingkeyan93/DISTS/raw/master/DISTS_pytorch/weights.pt", dst)
+        print("DISTS weights downloaded", flush=True)
+
+
 class Scorer:
     def __init__(self, dev):
+        ensure_dists_weights()
         from DISTS_pytorch import DISTS
         self.dists = DISTS().to(dev).eval()
 
