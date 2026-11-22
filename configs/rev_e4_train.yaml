@@ -1,0 +1,17 @@
+# Paper revision E4 (docs/PREREG_REVISION.md): exterior only decoder fine tuning. Data from scripts/revision_e4_train.py.
+name: rev_e4_train
+pack: data/seq/bistro_exterior_train
+scene: bistro_exterior
+trajectories: [slow_forward, static]
+frames: 150
+resolution: 512
+env: DowntownWest
+precision: fp16
+seed: 0
+data_trajectories: [ext_slow_forward, ext_static]
+train_trajectories: [ext_slow_forward, ext_static]
+val_trajectories: [ext_slow_forward]   # a TRAINING path: logging only, no checkpoint selection
+data_seeds: [0, 1]
+data_steps: 4
+data_frames: 150
+val_stride: 5
