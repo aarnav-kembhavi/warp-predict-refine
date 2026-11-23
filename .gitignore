@@ -45,3 +45,10 @@ __pycache__/
 .env
 .env.*
 kaggle.json
+
+# Demo outputs (regenerate with scripts/demo_capture.py and scripts/demo_post.py)
+demo/frames/
+demo/diff/
+demo/data.js
+demo/diff.js
+wpr_demo.zip
