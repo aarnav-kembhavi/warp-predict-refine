@@ -1,0 +1,8 @@
+# Optional extras (not needed for the core pipeline, evaluation or tests).
+# TensorRT path (scripts/trt_unet.py, trt_engines.py): needs a GPU and the same CUDA 12 stack.
+onnx==1.17.0
+tensorrt-cu12==10.9.0.34
+# Kaggle job launcher (scripts/kaggle_launch.py); run it from any machine, it needs no GPU.
+kaggle==2.2.5
+# EXR reading for the Blender export checks (scripts/exr_preview.py); version not pinned in the working env.
+OpenEXR>=3.3

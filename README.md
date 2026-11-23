@@ -1,84 +1,89 @@
-# Warp, Predict, Refine
+# Warp, Predict, Refine (WPR)
 
-Geometry guided compute reduction for G-buffer diffusion rendering. A semester project for two
-courses: CGVR (computer graphics and visualisation) and PAGP (parallel architectures and GPU programming).
+Course project (CGVR + PAGP): can the rasterizer's exact geometry make a G-buffer diffusion renderer
+([FrameDiffuser](https://github.com/cgtuebingen/FrameDiffuser), SD 1.5 + ControlNet + ControlLoRA) cheaper and more stable?
+Most of the work ended as measurements and negative results (what the model uses, step count vs seed noise, where the
+flicker lives, a TensorRT/CUDA speed stack); start with `docs/CLAIMS.md` and `docs/ALL_RESULTS.md`.
 
-**Status: early work. No results are claimed.** Phase 0 (setup and baseline measurements) is done,
-and its gate is under review. See `docs/GATES.md` for where things stand.
+## Layout
 
-## What this is
+```
+src/wpr/           camera, G-buffer conversion, reprojection, FrameDiffuser wrapper, metrics, CUDA op wrappers
+kernels/           reprojection, fused TAA/GTAA, tile rasterizer (CUDA), NSIGHT.md and BENCH.md
+scripts/           one entry point per experiment (oracle_v2.py, move1_*.py, revision_*.py, codec_*.py, kaggle_launch.py ...)
+configs/           one YAML per experiment
+tests/             geometry, metrics, kernels, rasterizer tests
+docs/              plan, conventions, gates and preregistrations (GATES.md, PREREG_*.md), results (*_RESULTS.md), CLAIMS.md
+docs/*_csv/        CSVs behind the tables of the revision and codec results
+paper/             main.tex and figs/ (figure scripts: scripts/paper_figs/)
+third_party/       FrameDiffuser submodule (never edited)
+runs/, data/       outputs and inputs, git-ignored; every run writes runs/<timestamp>_<name>/ (config, commit, frames.csv, summary.json)
+```
 
-[FrameDiffuser](https://github.com/cgtuebingen/FrameDiffuser) turns a rasterized G-buffer (depth,
-normals, base colour, roughness, metallic) into a lit frame. It uses Stable Diffusion 1.5 with a
-ControlNet and a ControlLoRA, runs 10 denoising steps from noise every frame, and conditions on its
-own previous output.
+## Environment (what the results were produced with)
 
-This project asks whether the rasterizer's exact geometry can make that cheaper:
-
-1. Reproject the previous output into the current view using exact depth and camera motion.
-2. Mark which pixels are still valid.
-3. Start denoising from the warped frame instead of from noise, and run fewer steps.
-4. Choose the step count per frame from geometry statistics that exist before diffusion runs.
-
-The research question is whether geometry predicts how many denoising steps a frame needs. It
-might not; a negative answer is also a result.
-
-- `PLAN.md`: phases, hypotheses, gates.
-- `TEAM_PLAN.md`: who owns what, the shared benchmark, how to propose ideas.
-- `docs/CONVENTIONS.md`: verified facts about FrameDiffuser's inputs.
-- `docs/INTERFACES.md`: frozen data formats and function signatures between tracks.
-
-## Hardware
-
-- An NVIDIA GPU with at least 6 GB of VRAM to run the diffusion model. fp16 inference at 512x512 needed 4.95 GB on an RTX 3070 Laptop GPU.
-- The geometry and kernel work (rasterizer, reprojection) needs well under 1 GB.
-- Linux or WSL2 (Ubuntu 22.04), CUDA 12 capable driver.
-- About 15 GB of disk for weights and the base model, plus space for assets (see `docs/ASSETS.md`).
-
-## Setup (WSL2 or Linux)
+- Linux or WSL2 Ubuntu 22.04, NVIDIA driver 546.30 (CUDA 12 capable), RTX 3070 Laptop 8 GB (fp16 inference needs about 5 GB).
+- Python 3.10 in a conda env named `wpr`; torch 2.5.1+cu121, torchvision 0.20.1, diffusers 0.39.0, transformers 4.57.6,
+  peft 0.21.2, accelerate 1.15.0, lpips 0.1.4, numpy 2.2.6. Custom CUDA kernels are built with nvcc 12.1 (see `scripts/wsl_cuda_env.sh`).
+  TensorRT 10.9.0.34 (optional, `requirements-extra.txt`). Blender 4.2.3 LTS for G-buffer export. Kaggle T4 for the heavy runs.
 
 ```bash
-git clone --recurse-submodules https://github.com/<owner>/warp-predict-refine.git
-cd warp-predict-refine
-bash scripts/setup_miniforge.sh        # Miniforge in ~/miniforge3, env "wpr" (Python 3.10), no sudo
-bash scripts/install_deps.sh           # PyTorch cu121 build + requirements.txt + this package
-bash scripts/wsl_run.sh python -m pytest
-bash scripts/wsl_run.sh python scripts/smoke_test.py   # prints GPU, VRAM, seconds per frame
+git clone --recurse-submodules <repo-url> && cd <repo> && git checkout dev
+bash scripts/setup_miniforge.sh        # Miniforge + env "wpr" (Python 3.10), no sudo
+bash scripts/install_deps.sh           # pip install -r requirements.txt, then this package
+bash scripts/wsl_run.sh python -m pytest          # most tests need no weights; GPU tests are marked `gpu`
 ```
 
-`scripts/wsl_run.sh <command>` runs any command inside the env with the FrameDiffuser submodule on
-the path.
+`scripts/wsl_run.sh <command>` runs a command inside the env with the submodule on the path.
+Do not give WSL more than about half of your RAM (`memory=12GB` in `.wslconfig`); a large VM starves Windows during long jobs.
 
-## Weights and assets
+## Weights and scenes (links, nothing is in the repo)
 
-Nothing below is in the repository; scripts fetch it into gitignored folders.
+- FrameDiffuser weights (Hillside indoor, DowntownWest outdoor): <https://huggingface.co/Obeisswenger/FrameDiffuser-Models>, fetched by
+  `bash scripts/download_weights.sh Hillside DowntownWest` into `~/wpr_models`. Stable Diffusion 1.5 (`stable-diffusion-v1-5/stable-diffusion-v1-5`) downloads on first use.
+- Scene: Amazon Lumberyard Bistro (CC BY 4.0, <https://developer.nvidia.com/orca/amazon-lumberyard-bistro>): `bash scripts/wsl_run.sh python scripts/fetch_assets.py bistro`.
+  Licences and the retired Sponza scene: `docs/ASSETS.md`, `THIRD_PARTY.md`.
+- Fine tuned tiny decoder checkpoints (`*.gdec`) are not in the repo; retrain with `scripts/gdec_train.py` (see `docs/MOVE1_RESULTS.md`, `docs/REVISION_RESULTS.md` E4).
+
+## Export G-buffers (sequence packs)
 
 ```bash
-bash scripts/download_weights.sh Hillside DowntownWest   # FrameDiffuser weights -> ~/wpr_models
-# Stable Diffusion 1.5 is downloaded by diffusers on first use (~/.cache/huggingface)
-bash scripts/setup_blender.sh                            # portable Blender 4.2 for G-buffer export
-bash scripts/wsl_run.sh python scripts/fetch_assets.py   # scenes -> data/assets/ (see docs/ASSETS.md)
+bash scripts/setup_blender.sh                     # portable Blender 4.2
+bash scripts/render_standard_pack.sh              # Bistro interior: slow_forward, fast_turn, static, 150 frames -> data/seq/bistro_interior
+bash scripts/render_ext_pack.sh                   # Bistro exterior street view, same three trajectories
 ```
 
-Read `THIRD_PARTY.md` and `docs/ASSETS.md` before publishing anything rendered with these. The
-FrameDiffuser weights declare no licence; Stable Diffusion 1.5 is under CreativeML Open RAIL-M.
+Format: `docs/INTERFACES.md`. Conventions and the protocol of every metric: `docs/CONVENTIONS.md`, `docs/EVAL_PROTOCOL.md`.
 
-## Repository layout
+## Reproduce one run end to end
 
+```bash
+# 12 frame smoke of the same history oracle (B0, seed floor, step effects, FREEZE/BLUR) on the interior fast turn
+bash scripts/wsl_run.sh python scripts/oracle_v2.py configs/m2_oracle_bistro_int.yaml --trajectory fast_turn --frames 12
+# result: runs/<timestamp>_m2_oracle_bistro_int_fast_turn/{config.yaml,commit.txt,frames.csv,summary.json,analysis.json}
 ```
-src/wpr/raster/      camera, G-buffer conversion (Track G: rasterizer kernels)
-src/wpr/reproject/   reprojection and validity (Track G)
-src/wpr/diffusion/   FrameDiffuser wrapper, profiler (Track D)
-src/wpr/eval/        metrics (Track E)
-src/wpr/control/     step count controllers (Track E)
-scripts/             one entry point per experiment
-configs/             one YAML per experiment
-docs/                conventions, gates, results, interfaces
-results/<person>/    small per run JSON files (runs/ itself is never committed)
-third_party/         FrameDiffuser submodule, never edited
+
+Other entry points: `scripts/revision_job.py` (multi seed floors, DISTS, closed loop fast configuration), `scripts/codec_job_e78.py` and `codec_job_e9.py`
+(codec floor, frozen history, closed loop ablation), `scripts/move1_eval.py`, `scripts/move1_latency.py` (local 3070 timings only), `scripts/gate_a_demod.py`.
+
+## Kaggle jobs
+
+Put your accounts in `.env` (copy `.env.example`; never commit it). The launcher ships the working tree with the job and mounts private datasets you create
+(`wpr-pack-v2` etc., see `scripts/kaggle_dataset.py`); each account allows two concurrent GPU sessions, queued ones included.
+
+```bash
+python scripts/kaggle_launch.py push  --account 1 --name my-exp --dataset wpr-pack-v2 --cmd "python scripts/oracle_v2.py configs/m2_oracle_bistro_int.yaml --trajectory fast_turn"
+python scripts/kaggle_launch.py status --account 1 --name my-exp
+python scripts/kaggle_launch.py fetch  --account 1 --name my-exp      # -> runs/kaggle/my-exp/
 ```
+
+Kaggle numbers are for fidelity only; latency is measured on one local GPU only.
+
+## Where results land
+
+`runs/` (local, ignored) -> summarised in `docs/*_RESULTS.md`, `docs/CLAIMS.md`, CSVs in `docs/revision_csv/` and `docs/codec_csv/`; preregistrations in `docs/PREREG_*.md` and `docs/GATES.md`
+were committed before the runs they govern and are never edited. Open work: `NOTES_FOR_COLLABORATOR.md`.
 
 ## Licence
 
-Our code is MIT (`LICENSE`). Third party code, weights and assets keep their own licences
-(`THIRD_PARTY.md`, `docs/ASSETS.md`).
+Our code is MIT (`LICENSE`). Third party code, weights and scenes keep their own licences (`THIRD_PARTY.md`, `docs/ASSETS.md`).

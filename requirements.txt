@@ -1,21 +1,27 @@
-# torch/torchvision are installed first from the cu121 index, see scripts/install_deps.sh
-numpy<2
-Pillow>=9.0.0
-opencv-python-headless>=4.8.0
-matplotlib>=3.7.0
-tqdm>=4.65.0
-transformers>=4.35.0,<5
-diffusers>=0.25.0
-accelerate>=0.25.0
-peft>=0.7.0
-safetensors>=0.4.0
-huggingface-hub>=0.19.0
-scipy>=1.10.0
-pandas>=2.0.0
-scikit-image>=0.21.0
-lpips>=0.1.4
-pyyaml>=6.0
-OpenEXR>=3.3
-pytest>=7.4
-cupy-cuda12x
-nvidia-cuda-nvrtc-cu12
+# Pinned from the working environment (WSL2 Ubuntu 22.04, conda env "wpr", Python 3.10), 2026-11-23.
+# Install:  pip install -r requirements.txt   then   pip install -e . --no-deps
+# Optional TensorRT / Kaggle / EXR tooling: requirements-extra.txt
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch==2.5.1+cu121
+torchvision==0.20.1+cu121
+numpy==2.2.6
+scipy==1.15.3
+pandas==2.3.3
+matplotlib==3.10.9
+Pillow==12.3.0
+opencv-python-headless==4.11.0.86
+PyYAML==6.0.3
+tqdm==4.68.3
+requests==2.34.2
+transformers==4.57.6
+diffusers==0.39.0
+accelerate==1.15.0
+peft==0.21.2
+safetensors==0.8.0
+huggingface_hub==0.36.2
+lpips==0.1.4
+DISTS-pytorch==0.1
+cupy-cuda12x==13.6.0
+nvidia-cuda-nvrtc-cu12==12.1.105
+ninja==1.13.2
+pytest==9.2.0
