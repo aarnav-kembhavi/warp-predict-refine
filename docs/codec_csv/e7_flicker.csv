@@ -1,4 +1,13 @@
 traj,run,seq,flicker_mean,flicker_median,excess_vs_input,R_codec
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,input,0.017285899471666547,0.0173422824591398,0.0,
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,codec_sdvae,0.025850791246598948,0.0259384457021951,0.008564891774932401,1.763660597655304
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,codec_taesd,0.023703267847831572,0.0239425282925367,0.006417368376165026,1.3214480746630082
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,codec_ft_sdenc,0.01634579510021725,0.0164978671818971,-0.0009401043714492956,-0.19358388654265446
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,codec_ft_taesdenc,0.015403882206586336,0.0154873607680201,-0.001882017265080211,-0.38754017934513396
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,b0,0.022142214675577653,0.0216138511896133,0.004856315203911107,
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,frozen10,0.06966290425434203,0.0688627585768699,0.052377004782675485,
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,ar3,0.01903895965008523,0.0181089472025632,0.0017530601784186833,
+int_slow_forward,2026-11-23_145637_codec_e78_bistro_interior_slow_forward,frozen3,0.05855745235895546,0.0583289004862308,0.04127155288728891,
 int_static,2026-11-23_065149_codec_e78_bistro_interior_static,input,0.0,0.0,0.0,
 int_static,2026-11-23_065149_codec_e78_bistro_interior_static,codec_sdvae,0.0,0.0,0.0,0.0
 int_static,2026-11-23_065149_codec_e78_bistro_interior_static,codec_taesd,0.0,0.0,0.0,0.0

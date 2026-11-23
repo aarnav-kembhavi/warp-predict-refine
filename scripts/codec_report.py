@@ -42,9 +42,23 @@ def md(df, cols=None):
     return s + "\n"
 
 
+LOCAL = {"cdc-e78-sf": "*codec_e78_bistro_interior_slow_forward", "cdc-e78-ft": "*codec_e78_bistro_interior_fast_turn", "cdc-e78-st": "*codec_e78_bistro_interior_static",
+         "cdc-e9-int-ft": "*codec_e9_bistro_interior_fast_turn", "cdc-e9-int-st": "*codec_e9_bistro_interior_static", "cdc-e9-ftc": "*codec_e9_bistro_exterior_fast_turn_c1"}
+
+
 def run_dir(kernel, pat):
-    h = sorted(glob.glob(str(REPO / "runs" / "kaggle" / kernel / "runs" / pat)))
-    return Path(h[-1]) if h else None
+    """Kaggle output of `kernel` if it has results, else (and for the kernel's duplicate `-b`) the local run of the same job."""
+    need = "pairs_baseline.csv" if "e78" in kernel else "A5_encoder.csv"
+    names = [kernel] + ([kernel + "-b"] if kernel == "cdc-e78-ft" else [])
+    for n in names:
+        h = [x for x in sorted(glob.glob(str(REPO / "runs" / "kaggle" / n / "runs" / pat))) if (Path(x) / need).exists()]
+        if h:
+            return Path(h[-1])
+    if kernel in LOCAL:
+        h = [x for x in sorted(glob.glob(str(REPO / "runs" / LOCAL[kernel]))) if (Path(x) / need).exists()]
+        if h:
+            return Path(h[-1])
+    return None
 
 
 def save(df, name):
