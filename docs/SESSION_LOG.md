@@ -1046,3 +1046,9 @@ Frame index 50 on interior fast_turn and interior slow_forward (frac valid of th
   - (b) 3 steps + gdec_nog tiny decoder, (d) and (e) plain TAA a = 0.4 and 0.1: RE-RENDERED with the move1_eval protocol (history = B0 output t-1, own 8 bit chain, start from the shared frame 0), cache in `runs/paper_figs/cache`.
   - (c) warm start N = 4 aligned pixel: REUSED, `.../frames/B2_N4_0050.png` of the two Gate 3 runs above.
 - `paper/figs/qual_decomposition.png` (2166 x 1155, Lanczos downsized from 2400 to stay under 3 MB). All REUSED: `data/gdec/<traj>/seed0_img/{00049,00050}.png` (4 step full VAE closed loop, the Gate A data); decomposition imported from `scripts/gate_a_demod.py`; heat map = mean over RGB of |O_t - W(O_{t-1})| in linear colour on valid pixels (Gate A validity mask), invalid grey, shared scale 0 to 0.068 (99th percentile of the pooled valid values of both rows); A x S_high shown as 0.5 + 4 x linear value.
+
+## Codec control (branch exp/codec-control, E7 to E9), decisions
+
+- Preregistration `docs/PREREG_CODEC.md` committed before any run.
+- E9 (a), code reading: in the E3 job the fast configuration feeds back the ACCUMULATED frame. `scripts/revision_job.py` stage 2: `out = taa_plain(raw[0], sample_grid(h[0], warp.grid), warp.valid, A_FAST)[None]` then `h, prev_base, gb_prev = quantize8(out), base, gb_cur` (line 182). The model's ControlLoRA condition and its irradiance channel both come from `h`, so it receives the accumulated frame; arm A4 (raw frame fed back) is therefore run.
+- E7 (a): a Cycles render exists only for frame 0 of each pack (`data/seq/bistro_interior/<traj>/reference/00000.npy` is the only file in each `reference/`); a temporally consistent Cycles sequence therefore does not exist and that input is skipped.
