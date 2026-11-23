@@ -37,10 +37,24 @@ Merges attempted (only clean ones are kept):
 
 | branch | commits not in dev | result |
 |---|---|---|
-| exp/cuda-raster-draft | 3 | first attempt (before the archive step): CONFLICT modify/delete on `scripts/_t.sh` (deleted on that branch, modified on dev); aborted. Retried after `scripts/_t.sh` was archived (see section 6) |
+| exp/cuda-raster-draft | 3 | first attempt (before the archive step): CONFLICT modify/delete on `scripts/_t.sh` (deleted on that branch, modified on dev); aborted. Retried after `scripts/_t.sh` was archived: **clean merge**, commit ba67e0d (adds kernels/raster.cu, src/wpr/kernels/raster.py, tests/test_raster.py, docs/RASTER_DRAFT.md and the raster scripts) |
 | exp/gs-noise-floor | 5 | CONFLICT in `docs/SESSION_LOG.md` (both sides appended at the end); aborted, not merged. The branch stays on origin and its results are summarised in `docs/ALL_RESULTS.md` section 16; to bring it in, merge it and keep both sides of the SESSION_LOG tail |
 | all other exp/* | 0 | already ancestors of dev |
 
 `main` is untouched.
 
-(Sections 4 to 8 are appended below as the steps complete.)
+
+## 4. Secret scan
+
+- `git grep -nIE "(api[_-]?key|token|secret|password|KAGGLE_KEY|hf_[A-Za-z0-9]{20,})"` over the tracked tree: only benign matches (the word "token" in `tokenizer`, `tokenizers==0.22.2` in `requirements.lock.txt`, a comment in `scripts/fetch_assets.py` about a short lived signed URL, `env.pop("KAGGLE_KEY")` in `scripts/kaggle_launch.py`, and the audit script and its report `docs/PUBLIC_AUDIT.md`). No credential value.
+- History (all 123 commits): no file ever added with a name like `.env`, `kaggle.json`, token, secret, credential, pem or id_rsa; no commit contains `hf_...` (30+ chars), `KGAT_...`, `ghp_...` or a 32 hex `"key"` string. **No secret is in git history, so nothing to rotate.**
+- Untracked / ignored: `.env` (7 lines: Kaggle usernames and API tokens for three accounts, one old token `KAGGLE3_API_TOKEN_PREVIOUS`) is ignored and untracked and stays only on disk. `.env.example` (placeholders) is tracked. `data/kaggle/` (ignored) holds generated kernel directories that contain code tarballs, not tokens; it was not scanned for secrets in detail because it is never tracked.
+- ROTATE THIS KEY: none required by the repository history. Recommendation only: the account tokens in `.env` were printed to no log, but `KAGGLE3_API_TOKEN_PREVIOUS` is an old token and can be revoked on kaggle.com if it is no longer needed.
+
+## 5. Fresh clone check (step 5)
+
+- `git clone --branch dev` of the local repo into `/tmp/wpr_check` inside WSL, submodule `third_party/FrameDiffuser` initialised (b39f9af), venv `/tmp/wpr_check_venv` with `--system-site-packages` over the existing conda env python 3.10 (a from scratch `pip install -r requirements.txt` would download about 5 GB for torch and CUDA wheels; the C: drive had 3.4 GB free, so the venv reuses the installed packages: this verifies that `requirements.txt` is consistent with the working environment, not that it installs on a bare machine).
+- `pip install -r requirements.txt` and `pip install -e . --no-deps`: no errors (all requirements already satisfied at the pinned versions).
+- Imports (18 modules: `wpr`, `config`, `runlog`, `seqio`, raster camera and gbuffer_io, reproject, gtaa_ref, eval metrics/references/flicker, diffusion fd_wrapper/methods/sequence/noise_transport/gdec, kernels ops and raster): all OK.
+- `pytest -m "not gpu"` with the project's CUDA environment (`scripts/wsl_cuda_env.sh`: nvcc 12.1 from conda env `gs`, ninja from env `wpr`): all passed, no failures. A first run without that environment failed `tests/test_kernels.py` and `tests/test_raster.py` only because ninja and nvcc were not on the venv PATH ("Ninja is required"), and `tests/test_env.py` failed once because I had hidden the GPU myself; neither is a code problem. No import path was broken by the cleanup, so no fix was needed.
+- Smoke test with weights (one frame): **skipped**; it needs the FrameDiffuser and SD 1.5 weights in `~/wpr_models` and about 5 GB of GPU memory, and the GPU was in use by a running local job (jobs had been killed by low host memory several times).
