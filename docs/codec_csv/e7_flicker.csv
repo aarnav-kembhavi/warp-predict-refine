@@ -1,0 +1,10 @@
+traj,run,seq,flicker_mean,flicker_median,excess_vs_input,R_codec
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,input,0.0,0.0,0.0,
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,codec_sdvae,0.0,0.0,0.0,0.0
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,codec_taesd,0.0,0.0,0.0,0.0
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,codec_ft_sdenc,0.0,0.0,0.0,0.0
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,codec_ft_taesdenc,0.0,0.0,0.0,0.0
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,b0,0.021433134532014748,0.0202128328382968,0.021433134532014748,
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,frozen10,0.024647627200856257,0.024029491469264,0.024647627200856257,
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,ar3,0.017604482528947297,0.0154477171599864,0.017604482528947297,
+int_static,2026-11-23_065149_codec_e78_bistro_interior_static,frozen3,0.02308796489323741,0.0219981055706739,0.02308796489323741,

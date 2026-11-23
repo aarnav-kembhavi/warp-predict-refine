@@ -1,0 +1,10 @@
+traj,seq,band_frac_mean,band_frac_median,n_frames_defined
+int_static,ar3,0.0436354380588503,0.043966107070446,149
+int_static,b0,0.05155641388073059,0.0529155917465686,149
+int_static,codec_ft_sdenc,,,0
+int_static,codec_ft_taesdenc,,,0
+int_static,codec_sdvae,,,0
+int_static,codec_taesd,,,0
+int_static,frozen10,0.05762960039229196,0.0603579990565776,149
+int_static,frozen3,0.05160950939327274,0.0543984323740005,149
+int_static,input,,,0
