@@ -58,3 +58,27 @@ Merges attempted (only clean ones are kept):
 - Imports (18 modules: `wpr`, `config`, `runlog`, `seqio`, raster camera and gbuffer_io, reproject, gtaa_ref, eval metrics/references/flicker, diffusion fd_wrapper/methods/sequence/noise_transport/gdec, kernels ops and raster): all OK.
 - `pytest -m "not gpu"` with the project's CUDA environment (`scripts/wsl_cuda_env.sh`: nvcc 12.1 from conda env `gs`, ninja from env `wpr`): all passed, no failures. A first run without that environment failed `tests/test_kernels.py` and `tests/test_raster.py` only because ninja and nvcc were not on the venv PATH ("Ninja is required"), and `tests/test_env.py` failed once because I had hidden the GPU myself; neither is a code problem. No import path was broken by the cleanup, so no fix was needed.
 - Smoke test with weights (one frame): **skipped**; it needs the FrameDiffuser and SD 1.5 weights in `~/wpr_models` and about 5 GB of GPU memory, and the GPU was in use by a running local job (jobs had been killed by low host memory several times).
+
+## 6. Commits (logical pieces)
+
+1. Cleanup 1/5 (473b914): .gitignore additions (`*.gdec`, `*.engine`, `*.plan`, `*.so`, `build/`, `*.log`, LaTeX output, `paper/*.pdf`, `!.env.example`), `.env.example`, this log (inventory + classification).
+2. Cleanup 2/5 (965dae7): archive moves.
+3. Merge of exp/cuda-raster-draft (ba67e0d), clean.
+4. Cleanup 3/5 (cf6c9c7): README, pinned `requirements.txt`, `requirements-extra.txt`, `NOTES_FOR_COLLABORATOR.md`.
+5. Cleanup 4/5 (81b98c3): merges, secret scan, fresh clone check log.
+6. Codec control (9ed13b5): final E7 to E9 results and claims table (exp/codec-control and dev both at this commit before this section was added).
+
+## 7. Push
+
+`git push -u origin dev`, then `git push origin exp/paper-revision exp/codec-control`, no force. New on origin: `dev`, `exp/paper-revision`, `exp/codec-control`. `main` untouched (local and origin both 56d43c1). No remote branch deleted, no history rewritten.
+
+## 8. Final report
+
+- **Archived** (moved to `../wpr_archive/scripts/`, same relative path, nothing deleted): `scripts/_t.sh`, `_t2.sh`, `_t3.sh`, `scripts/revision_local_ext.sh`.
+- **Untracked (git rm --cached):** none needed; all IGNORE items were already untracked. `paper/main.pdf` is now ignored.
+- **Secrets:** none in tree or history; nothing to rotate (section 4). `.env` stays local only.
+- **Skipped merges:** `exp/gs-noise-floor` (conflict in `docs/SESSION_LOG.md`, aborted). Also `exp/closeout`, `exp/measurement-v2`, `exp/move*`, `exp/noise-transport`, `exp/cuda-kernels`, `exp/results-dump`, `exp/paper-figs` were already contained in the dev lineage (see section 3).
+- **Sizes:** local `.git` 40 MB; fresh clone of origin/dev (without submodule) 58 MB total, `.git` 33 MB, 284 tracked files.
+- **Fresh clone check:** imports of 18 modules OK, `pytest -m "not gpu"` all passed (with the project CUDA env); weights smoke test skipped (no GPU headroom; see section 5).
+- **Clone command:**
+  `git clone --recurse-submodules https://github.com/aarnav-kembhavi/warp-predict-refine.git && cd warp-predict-refine && git checkout dev`
