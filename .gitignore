@@ -30,6 +30,14 @@ models/
 *.npy
 *.npz
 
+# Engines, compiled extensions, build output
+*.gdec
+*.engine
+*.plan
+*.so
+build/
+*.log
+
 # Python / tooling
 __pycache__/
 *.pyc
@@ -44,4 +52,14 @@ __pycache__/
 # Secrets (Kaggle tokens etc.): never committed
 .env
 .env.*
+!.env.example
 kaggle.json
+
+# LaTeX build output
+paper/*.pdf
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+
