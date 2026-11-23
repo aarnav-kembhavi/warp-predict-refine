@@ -63,7 +63,10 @@ def make_input(seq, T):
         L = A * shade * hit[None].float()
         if gain is None:
             y = (0.2126 * L[0] + 0.7152 * L[1] + 0.0722 * L[2])[hit]
-            gain = 0.18 / float(y.median())
+            med = float(y.median())
+            if med <= 0:  # Amendment 2: more than half of the covered pixels are unlit, use the median over lit pixels
+                med = float(y[y > 0].median())
+            gain = 0.18 / med
         out.append(G.lin_to_srgb((L * gain).clamp(0, 1)).half().cpu())
     return out, gain
 

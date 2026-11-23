@@ -46,3 +46,7 @@ A table with, per claim in docs/CLAIMS.md touched by E7 to E9 (fine scale flicke
 ## Amendment 1 (2026-11-23, before any E7 to E9 job was submitted to Kaggle; no criterion above is changed)
 
 The E9 jobs store LPIPS only, so the E8 secondary comparison "3 step frozen vs the autoregressive 3 step run" cannot use E9 frames. The E7/E8 job therefore also generates the autoregressive 3 step full VAE run itself (`ar3`: 3 steps, SD VAE encode and decode, own 8 bit history, seed `frame_seed(0, t)`, which is the same generation as E9 arm A1) and the secondary comparison uses `ar3`.
+
+## Amendment 2 (2026-11-23, after the first interior static E7/E8 run and a crash of the slow_forward run, before any slow_forward or fast_turn E7/E8 result exists; no criterion above is changed)
+
+The gain rule of E7 (a) ("median covered pixel luminance of frame 0 equals 0.18") is undefined when more than half of the covered pixels are unlit by the fixed light (measured: slow_forward and fast_turn frame 0 have 46.7% lit covered pixels, so the median is 0; static has 70.8%). Rule: if the median over covered pixels is 0, the median over lit covered pixels (luminance > 0) is used. The static run (median > 0) is unaffected and keeps the original rule.
