@@ -42,3 +42,7 @@ Written and committed BEFORE any E7 to E9 run (branch exp/codec-control from exp
 ## Closing deliverable
 
 A table with, per claim in docs/CLAIMS.md touched by E7 to E9 (fine scale flicker is regenerated shading; autoregression shapes flicker structure; the fast configuration stays close to B0; static drift): supports / weakens / contradicts with the run directory; then one line per path with the measured codec share of flicker (R_codec for each codec).
+
+## Amendment 1 (2026-11-23, before any E7 to E9 job was submitted to Kaggle; no criterion above is changed)
+
+The E9 jobs store LPIPS only, so the E8 secondary comparison "3 step frozen vs the autoregressive 3 step run" cannot use E9 frames. The E7/E8 job therefore also generates the autoregressive 3 step full VAE run itself (`ar3`: 3 steps, SD VAE encode and decode, own 8 bit history, seed `frame_seed(0, t)`, which is the same generation as E9 arm A1) and the secondary comparison uses `ar3`.

@@ -93,7 +93,8 @@ def fd_sequences(fd, seq, conv, cfg, T):
     img0, _ = frame0(fd, seq, conv, seed)
     h0 = quantize8(img0)
     base0 = gio.to_fd_channels(to_raw_frame(seq.gb[0].to(DEV), seq.poses[0]), conv)["basecolor"]
-    b0, fr10, fr3 = [to_cpu(h0)], [to_cpu(h0)], [to_cpu(h0)]
+    b0, fr10, fr3, ar3 = [to_cpu(h0)], [to_cpu(h0)], [to_cpu(h0)], [to_cpu(h0)]
+    h3, prev_base3 = h0, base0  # autoregressive 3 step run (own history), for the 3 step comparison of E8
     b0u8 = [(h0[0].clamp(0, 1).permute(1, 2, 0) * 255).round().to(torch.uint8).cpu().numpy()]
     h, prev_base = h0, base0
     t0 = time.time()
@@ -106,6 +107,11 @@ def fd_sequences(fd, seq, conv, cfg, T):
         h = quantize8(img)
         b0u8.append((h[0].clamp(0, 1).permute(1, 2, 0) * 255).round().to(torch.uint8).cpu().numpy())
         prev_base = base
+        gb3, base3 = ref.gbuffer_for(gb_cur, seq.poses[t], conv, h3, prev_base3, sky)
+        ng, vg = fd.generators(frame_seed(seed, t))
+        im3, _ = ref.sample(fd, gb3, fd.encode_image(h3, generator=vg), fd.initial_noise(ng, *gb3.shape[-2:]), 3)
+        ar3.append(to_cpu(im3))
+        h3, prev_base3 = quantize8(im3), base3
         gbf, _ = ref.gbuffer_for(gb_cur, seq.poses[t], conv, h0, base0, sky)  # frozen image and frozen base colour
         for steps, store in ((10, fr10), (3, fr3)):
             ng, vg = fd.generators(frame_seed(seed, t))
@@ -113,7 +119,7 @@ def fd_sequences(fd, seq, conv, cfg, T):
             store.append(to_cpu(im))
         if t % 10 == 0:
             print(f"fd sequences t={t} elapsed {time.time() - t0:.0f}s", flush=True)
-    return {"b0": b0, "frozen10": fr10, "frozen3": fr3}, np.stack(b0u8)
+    return {"b0": b0, "frozen10": fr10, "frozen3": fr3, "ar3": ar3}, np.stack(b0u8)
 
 
 # ------------------------------------------------------------------ measurement
