@@ -1,0 +1,39 @@
+
+## Readings against the preregistered criteria (docs/PREREG_CODEC.md)
+
+**E7 (SD VAE round trip, `R_codec = (codec - input) / (B0 - input)` of Eq. 3 flicker).**
+interior slow_forward 1.705 and interior fast_turn 1.124: both >= 0.5, so the codec **explains** the flicker excess of those paths (it reproduces or exceeds it);
+interior static 0: **negligible**, as expected (every codec output is identical frame to frame, max abs difference 0.0 for all four codecs, so the preregistered expectation is confirmed).
+Stock TAESD: 1.278, 0.754, 0. The interior fine tuned decoder gives R_codec below 0 (-0.187 and -0.108 with the SD VAE latent, -0.375 and -0.203 with the TAESD latent): it flickers less than its input. Caveats stated before use: the input is a Lambert render, not FrameDiffuser's own image distribution, so R_codec above 1 means the codec adds more flicker to that input than B0 has in total, not that the codec explains more than 100% of B0's flicker; the fixed light leaves 53% of the covered pixels unlit on slow_forward and fast_turn (Amendment 2 of the gain rule); the Cycles sequence input was skipped (no sequence exists). Spectrum: the fraction of power in the 1/8 cycles per pixel band is 0.0297 (SD VAE codec), 0.0271 (input) and 0.0527 (B0) on slow_forward, 0.0320, 0.0270 and 0.0474 on fast_turn; the tiny decoder codec has 0.0518 on slow_forward, about B0's value, so the 8 px band does not identify the SD VAE codec as the source.
+
+**E8 (frozen history, 10 steps, direct component magnitude `mean |d_c|`, frozen / autoregressive B0).**
+slow_forward, fast_turn, static: S_low 4.27, 3.49, 1.11; S_high 1.41, 1.63, 1.18; residual R 6.58, 23.19, 4.51; total flicker (Eq. 3) 3.12, 2.62, 1.15.
+Preregistered reading: autoregression **suppresses** S_low (2 of 3 paths >= 1.3), S_high (2 of 3) and R (3 of 3); no component meets the "no effect" rule on 2 of 3 paths. Frozen history raises fine scale flicker only by 1.2 to 1.6x, but the low frequency and residual parts by 3.5x to 23x on the moving paths. 3 steps frozen vs the autoregressive 3 step run (`ar3`): S_low 4.33, 3.05, 1.31; S_high 1.55, 1.57, 1.46; R 9.45, 22.63, 8.25 (all components suppressed on 3 of 3 paths).
+RGB<->X (stored outputs, recomputed with the same code; table above): see the `rgbx_c1` and `rgbx_c2` rows.
+
+**E9 (median q = LPIPS(displayed, B0) / closed loop floor).** The full fast configuration (E3 runs named in the table) has median q 3.35, 1.81, 2.02 (interior slow, fast, static) and 1.79, 1.81, 1.68, 1.73, 1.69 (exterior slow, static, A, B, C). Single change arms (A1 steps, A2 decoder, A3 accumulation, A5 conditioning encoder) against the 60% rule:
+- accumulation (A3) is the main cause on interior slow_forward only (excess 1.42 of 2.35);
+- the decoder (A2) and the TAESD conditioning encoder (A5) are main causes on exterior slow_forward, exterior static and exterior turn B (decoder excess 0.77, 0.76, 0.53 of 0.79, 0.81, 0.73);
+- no single change reaches 60% on interior fast_turn, interior static, exterior turn A and turn C (the gap there is distributed or an interaction: the full configuration is above every single change);
+- the 3 step run alone (A1) stays within the closed loop floor (q 0.72 to 1.10 on all 8 paths), so the step reduction is never the main cause;
+- feeding back the accumulated frame instead of the raw frame (A4) is not a main cause on any path (`feedback_main_cause` false on 8 of 8); it lowers q by 0.39 on interior slow_forward (2.96 vs 3.35) and by 0.12 or less on the other seven paths.
+Drift (last window vs first window, > 25%): interior static drifts in the full configuration (+44.7%) and in every single change arm (A1 +53.6%, A2 +35.0%, A3 +51.8%, A5 +28.0%, A4 +30.8%); exterior turn B drifts under A1 (+31.3%) and A3 (+110.6%) but not in the full configuration (+19.4%); interior slow_forward drifts under A1 (+39.3%) and exterior slow_forward under A1 (+33.6%) only; turn C under A5 (+80.1%) only.
+
+## Claims in docs/CLAIMS.md touched by E7 to E9
+
+| claim | effect | evidence (run directories) |
+|---|---|---|
+| Fine scale flicker is regenerated shading (Gate A, CLAIMS F; S_high holds 60 to 70% of the flicker of slow_forward and static) | **supports on static, weakens the attribution on moving paths.** On static the codec adds exactly 0 flicker and B0 still has S_high share 0.677 (the model regenerates the shading itself). On the moving paths an independent per frame SD VAE round trip of a temporally consistent input already produces flicker (R_codec 1.705 and 1.124), 89 to 91% of it fine scale shading (S_high share 0.894 and 0.906), so part of the fine scale flicker there is codec resampling rather than regeneration by the diffusion model; B0's S_high share is 0.673 and 0.399 on those paths | `runs/kaggle/cdc-e78-sf/runs/2026-11-23_092515_codec_e78_bistro_interior_slow_forward`, `runs/2026-11-23_185121_codec_e78_bistro_interior_fast_turn`, `runs/kaggle/cdc-e78-st/runs/2026-11-23_065149_codec_e78_bistro_interior_static` (the 3070 copy of slow_forward `runs/2026-11-23_145637_codec_e78_bistro_interior_slow_forward` gives R_codec 1.764, same reading) |
+| Autoregression shapes the flicker structure | **supports.** Freezing the history leaves fine scale flicker at 1.2 to 1.6x but multiplies the low frequency and residual parts by 3.5x to 23x on moving paths; autoregression suppresses all three components under the preregistered rule | the same three E7/E8 run directories (sequences `frozen10`, `frozen3`, `ar3`, `b0`) |
+| The fast configuration stays close to B0 | **contradicts in closed loop** (median q 1.68 to 3.35 closed loop floors on all 8 paths); the same history protocol (per frame, B0 history) result is untouched. The decoder and the TAESD encoder drive the gap on exterior paths, accumulation on interior slow_forward; the step reduction never does | E3 runs `runs/kaggle/rev2-*/runs/*rev_*` (named per row in the E9 table) and the E9 run directories listed there |
+| Few steps are within the seed floor | **supports in closed loop too**: 3 steps with everything else as B0 has median q 0.72 to 1.10 on all 8 paths (A1) | the E9 run directories of arm A1 (table above) |
+| Static drift (E3: only interior static drifts, +44.7%) | **supports that it exists; contradicts a single cause**: all four single change arms drift on interior static (+28.0% to +53.6%) | `runs/kaggle/cdc-e9-int-st/runs/2026-11-23_124002_codec_e9_bistro_interior_static`, E3 `runs/kaggle/rev2-int-st/runs/2026-11-22_164741_rev_bistro_interior_static` |
+| Feeding back the accumulated frame hurts the closed loop | **not supported as a main cause**: A4 (raw feedback) lowers q by at most 0.39 (interior slow_forward) and 0.12 elsewhere, far below the 60% rule on every path | the E9 A4 rows |
+| An 8 px (latent grid) period identifies codec flicker | **not supported**: the 1/8 cycles per pixel band holds 5% of B0's difference power and 3% of the SD VAE codec's | `spectrum_band.csv` in `docs/codec_csv/` |
+
+## Deviations and notes
+
+- Amendment 1 (generate `ar3` inside the E7/E8 job) and Amendment 2 (input gain when the covered median luminance is 0) of the preregistration were made before any result for the affected paths existed.
+- Kaggle jobs: first versions of `cdc-e78-ft*` failed on the Amendment 2 problem and were resubmitted; local 3070 runs were killed repeatedly by low host memory until the WSL memory cap was lowered (logged in SESSION_LOG.md). Whenever a path exists on both Kaggle T4 and the 3070 the report uses the Kaggle one and names its run directory (interior slow_forward: R_codec 1.705 on T4, 1.764 on the 3070).
+- Exterior turn A for E7 was not run (optional, not done); the E9 time remained for all 8 paths.
+- Every E9 arm and path above uses the same seeds per frame as B0 (`frame_seed(0, t)`); q is normalised by the E3 closed loop floor of the path (two independent B0 closed loops).

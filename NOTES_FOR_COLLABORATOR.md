@@ -15,11 +15,11 @@ Spec, criteria and amendments: `docs/PREREG_CODEC.md` (two amendments, both logg
 
 | experiment | question | scripts | state when this file was written |
 |---|---|---|---|
-| E7 | how much of FrameDiffuser's flicker does a per frame codec (SD VAE, TAESD, fine tuned TAESD) produce from temporally consistent input? | `scripts/codec_job_e78.py` | interior static, slow_forward, fast_turn done (run dirs named in the report) |
-| E8 | does autoregression (previous frame input) shape the flicker structure? (frozen history vs normal; RGB<->X magnitudes recomputed locally) | `scripts/codec_job_e78.py`, `scripts/codec_local_rgbx.py` | same jobs as E7; the final prose and claims table is the one remaining item |
-| E9 | which change (steps, decoder, accumulation, conditioning encoder, feedback of the accumulated frame) causes the closed-loop gap of the fast configuration? | `scripts/codec_job_e9.py` | 7 of 8 paths done; exterior turn C was running locally |
+| E7 | how much of FrameDiffuser's flicker does a per frame codec (SD VAE, TAESD, fine tuned TAESD) produce from temporally consistent input? | `scripts/codec_job_e78.py` | done on the three interior paths (run dirs named in `docs/CODEC_RESULTS.md`) |
+| E8 | does autoregression (previous frame input) shape the flicker structure? (frozen history vs normal; RGB<->X magnitudes recomputed locally) | `scripts/codec_job_e78.py`, `scripts/codec_local_rgbx.py` | done (same jobs as E7; readings and claims table in `docs/CODEC_RESULTS.md`) |
+| E9 | which change (steps, decoder, accumulation, conditioning encoder, feedback of the accumulated frame) causes the closed-loop gap of the fast configuration? | `scripts/codec_job_e9.py` | done on all 8 paths |
 
-What is left: when all run directories exist, run `python scripts/codec_report.py`, then write the supports / weakens / contradicts table into `scripts/codec_final_text.md` (the report appends it) and one codec-share line per path (generated). Local runs were repeatedly killed by low host memory until the WSL cap was lowered to 12 GB; Kaggle copies of the same jobs (`cdc-*` kernels, accounts in `.env`) are the backup.
+E7 to E9 are finished and written up (`docs/CODEC_RESULTS.md`, claims table at the end). Exterior turn A for E7 was optional and not run. Local runs were repeatedly killed by low host memory until the WSL cap was lowered to 12 GB; Kaggle copies of the same jobs (`cdc-*` kernels, accounts in `.env`) were the backup.
 
 Other loose ends:
 - `exp/gs-noise-floor` (3DGS noise floor pilot, not promising) is not merged: it conflicts in `docs/SESSION_LOG.md` (both sides appended at the end). Merge it and keep both tails if you want its scripts and `runs/gs_pilot` results in `dev`.
