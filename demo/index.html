@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warp Predict Refine Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07090d; --panel:#0d1117; --panel2:#111722; --line:#1e2733; --text:#e6edf3; --muted:#7d8a99;
+  --ref:#ff5d73; --fast:#2ee6a6; --accent:#7aa2ff; --warn:#ffb547;
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace; --sans:Inter,system-ui,Segoe UI,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans)}
+body{background:radial-gradient(1200px 600px at 15% -10%,#17203a 0,transparent 60%),radial-gradient(900px 500px at 100% 0,#0f2a24 0,transparent 55%),var(--bg);min-height:100vh}
+.wrap{max-width:1360px;margin:0 auto;padding:22px 16px 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:0}
+h1 span{background:linear-gradient(90deg,var(--ref),var(--warn),var(--fast));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.chip{font-family:var(--mono);font-size:12px;border:1px solid var(--line);background:#0b1017cc;padding:7px 11px;border-radius:999px;display:inline-flex;gap:8px;align-items:center}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--fast);box-shadow:0 0 10px var(--fast)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{background:none;border:0;color:var(--muted);font:600 13px var(--sans);padding:9px 14px;cursor:pointer}
+.seg button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 -2px 0 var(--accent)}
+.btn{background:linear-gradient(180deg,#1b2433,#121925);border:1px solid #2a3647;color:var(--text);font:600 13px var(--sans);padding:9px 16px;border-radius:10px;cursor:pointer}
+.btn.big{padding:10px 20px;font-size:14px}
+.btn:hover{border-color:var(--accent)}
+.spacer{flex:1}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:linear-gradient(180deg,var(--panel),#0a0e14);border:1px solid var(--line);border-radius:16px;overflow:hidden;position:relative}
+.card.ref{box-shadow:0 0 0 1px #ff5d7322,0 20px 60px -30px #ff5d7355}
+.card.fast{box-shadow:0 0 0 1px #2ee6a622,0 20px 60px -30px #2ee6a655}
+.chead{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);gap:10px;min-height:56px}
+.chead .ctitle small{white-space:nowrap}
+@media (max-width:1180px){.chead .ctitle small{display:none}}
+.ctitle{font-weight:800;font-size:15px;display:flex;align-items:center;gap:9px}
+.ctitle i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.ref .ctitle i{background:var(--ref)} .fast .ctitle i{background:var(--fast)}
+.ctitle small{color:var(--muted);font-weight:500;font-size:12px}
+.views{display:inline-flex;gap:4px}
+.views button{background:#0b1017;border:1px solid var(--line);color:var(--muted);font:600 11px var(--mono);padding:5px 8px;border-radius:7px;cursor:pointer}
+.views button.on{color:var(--text);border-color:#3a4a60;background:#162030}
+.stage{position:relative;aspect-ratio:1/1;background:#000;cursor:crosshair}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hud{position:absolute;left:10px;top:10px;font-family:var(--mono);font-size:12px;background:#000a;border:1px solid #ffffff1a;padding:6px 9px;border-radius:8px;backdrop-filter:blur(6px);line-height:1.5}
+.hud b{font-size:20px}
+.ref .hud b{color:var(--ref)} .fast .hud b{color:var(--fast)}
+.badge{position:absolute;right:10px;top:10px;font:600 11px var(--mono);padding:5px 9px;border-radius:7px;background:#000a;border:1px solid #ffffff1a}
+.done{position:absolute;inset:auto 10px 10px 10px;font:700 13px var(--mono);text-align:center;padding:8px;border-radius:9px;background:#2ee6a622;border:1px solid #2ee6a666;color:var(--fast);display:none}
+.render{position:absolute;inset:auto 10px 10px 10px;font:600 12px var(--mono);padding:8px 10px;border-radius:9px;background:#000b;border:1px solid #ffffff1a;display:none}
+.render .pb{height:4px;background:#ffffff14;border-radius:2px;margin-top:6px;overflow:hidden}
+.render .pb div{height:100%;width:0;background:var(--ref)}
+.lens{position:absolute;width:170px;height:170px;border-radius:12px;border:2px solid #fff;box-shadow:0 10px 30px #000c;pointer-events:none;display:none;background-repeat:no-repeat;z-index:3}
+.prog{height:5px;background:#ffffff10}
+.prog div{height:100%;width:0}
+.ref .prog div{background:var(--ref)} .fast .prog div{background:var(--fast)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.stat{padding:10px 12px;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat .k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font:600 18px var(--mono);margin-top:2px}
+.mon{border-top:1px solid var(--line);padding:10px 12px 12px;background:#080b10}
+.monhead{display:flex;justify-content:space-between;align-items:center;font:600 11px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.meters{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0}
+.meter{background:#0d131b;border:1px solid var(--line);border-radius:9px;padding:7px 8px}
+.meter .k{font:600 10px var(--mono);color:var(--muted)}
+.meter .v{font:600 15px var(--mono)}
+.meter .g{height:3px;background:#ffffff10;border-radius:2px;margin-top:5px;overflow:hidden}
+.meter .g div{height:100%;width:0;transition:width .15s}
+canvas.chart{width:100%;height:90px;display:block;border-radius:8px;background:#0b1017;border:1px solid var(--line)}
+.scrub{display:flex;align-items:center;gap:12px;margin:14px 0 4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.scrub input{flex:1;accent-color:var(--accent)}
+.scrub .t{font:600 13px var(--mono);min-width:150px;text-align:right}
+.hero{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.h{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.h .k{color:var(--muted);font-size:12px}
+.h .v{font:800 28px var(--mono);margin-top:4px}
+.h .n{color:var(--muted);font-size:12px;margin-top:4px;line-height:1.4}
+.note{color:var(--muted);font-size:12px;line-height:1.6;margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.key{font:600 11px var(--mono);color:var(--muted)}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.hero{grid-template-columns:1fr 1fr}.meters{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span>G-buffer diffusion rendering</span>, reference vs fast</h1>
+      <div class="sub">FrameDiffuser on Bistro interior. Same first frame, same noise seed per frame, both closed loop. Recorded on this laptop and replayed with real timings.</div>
+    </div>
+    <div class="chip"><span class="dot"></span><span id="gpu">GPU</span></div>
+  </header>
+
+  <div class="bar">
+    <div class="seg" id="scenes"></div>
+    <div class="seg" id="modes">
+      <button data-m="real" class="on">Real speed</button>
+      <button data-m="sync">Frame by frame</button>
+    </div>
+    <div class="seg" id="speeds"></div>
+    <span class="spacer"></span>
+    <span class="key">Hover an image to zoom both · Space play/pause · ←/→ step</span>
+    <button class="btn big" id="play">▶ Play</button>
+  </div>
+
+  <div class="grid">
+    <div class="card ref" id="card-ref">
+      <div class="chead">
+        <div class="ctitle"><i></i>Reference <small>10 steps · full VAE</small></div>
+        <div class="views" data-p="ref">
+          <button data-v="out" class="on">output</button>
+          <button data-v="diff">flicker map</button>
+        </div>
+      </div>
+      <div class="stage" data-p="ref">
+        <img id="img-ref" alt="reference frame">
+        <div class="hud"><div>frame <span id="f-ref">0</span>/<span class="nf">0</span></div><b id="ms-ref">–</b> <span>ms/frame</span></div>
+        <div class="badge" id="badge-ref">OUTPUT</div>
+        <div class="render" id="rend-ref">rendering next frame…<div class="pb"><div id="pb-ref"></div></div></div>
+        <div class="done" id="done-ref"></div>
+        <div class="lens" id="lens-ref"></div>
+      </div>
+      <div class="prog"><div id="prog-ref"></div></div>
+      <div class="stats">
+        <div class="stat"><div class="k">median</div><div class="v" id="s-ms-ref">–</div></div>
+        <div class="stat"><div class="k">fps</div><div class="v" id="s-fps-ref">–</div></div>
+        <div class="stat"><div class="k">peak VRAM</div><div class="v" id="s-mem-ref">–</div></div>
+        <div class="stat"><div class="k">frame change</div><div class="v" id="s-fl-ref">–</div></div>
+      </div>
+      <div class="mon">
+        <div class="monhead"><span>GPU monitor</span><span id="mt-ref">t = 0.0 s</span></div>
+        <div class="meters" id="meters-ref"></div>
+        <canvas class="chart" id="chart-ref"></canvas>
+      </div>
+    </div>
+
+    <div class="card fast" id="card-fast">
+      <div class="chead">
+        <div class="ctitle"><i></i>Fast <small>3 steps · reprojected accumulation</small></div>
+        <div class="views" data-p="fast">
+          <button data-v="out" class="on">output</button>
+          <button data-v="raw" title="3 steps without temporal accumulation">no accum.</button>
+          <button data-v="diff">flicker map</button>
+        </div>
+      </div>
+      <div class="stage" data-p="fast">
+        <img id="img-fast" alt="fast frame">
+        <div class="hud"><div>frame <span id="f-fast">0</span>/<span class="nf">0</span></div><b id="ms-fast">–</b> <span>ms/frame</span></div>
+        <div class="badge" id="badge-fast">OUTPUT</div>
+        <div class="render" id="rend-fast">rendering next frame…<div class="pb"><div id="pb-fast" style="background:var(--fast)"></div></div></div>
+        <div class="done" id="done-fast"></div>
+        <div class="lens" id="lens-fast"></div>
+      </div>
+      <div class="prog"><div id="prog-fast"></div></div>
+      <div class="stats">
+        <div class="stat"><div class="k">median</div><div class="v" id="s-ms-fast">–</div></div>
+        <div class="stat"><div class="k">fps</div><div class="v" id="s-fps-fast">–</div></div>
+        <div class="stat"><div class="k">peak VRAM</div><div class="v" id="s-mem-fast">–</div></div>
+        <div class="stat"><div class="k">frame change</div><div class="v" id="s-fl-fast">–</div></div>
+      </div>
+      <div class="mon">
+        <div class="monhead"><span>GPU monitor</span><span id="mt-fast">t = 0.0 s</span></div>
+        <div class="meters" id="meters-fast"></div>
+        <canvas class="chart" id="chart-fast"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="scrub">
+    <span class="key" id="scrub-label">TIME</span>
+    <input type="range" id="scrub" min="0" max="1000" value="0">
+    <span class="t" id="scrub-t">0.0 s</span>
+  </div>
+
+  <div class="hero">
+    <div class="h"><div class="k">Speedup on this laptop</div><div class="v" id="h-speed">–</div><div class="n">median frame time, reference ÷ fast, same session</div></div>
+    <div class="h"><div class="k">Flicker removed (static camera)</div><div class="v" id="h-flick">–</div><div class="n">frame-to-frame change, fast with accumulation vs reference</div></div>
+    <div class="h"><div class="k">Full fast configuration (paper)</div><div class="v">6.35×</div><div class="n">2424 → 380 ms on the RTX 3070 Laptop, adding the tiny decoder, merged adapters, CUDA graphs and TensorRT</div></div>
+    <div class="h"><div class="k">Quality vs reference</div><div class="v">≈1 floor</div><div class="n">same-history difference about one seed floor indoors: the change a new random seed causes</div></div>
+  </div>
+
+  <div class="note" id="note">
+    The fast side here runs 3 denoising steps and the reprojected accumulation (blend weight a = 0.4, only on pixels the geometry marks valid).
+    The paper's further steps (fine-tuned tiny decoder, merged adapters, CUDA graphs, TensorRT) need weights and engines that are not on this machine, so the timings on this page are for that subset on this GPU.
+    The flicker map is |frame t − frame t−1| without reprojection, amplified 6×: on the static camera it is pure flicker, on the moving paths it also shows camera motion.
+    GPU telemetry is sampled by nvidia-smi every 100 ms during each recorded run.
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="diff.js"></script>
+<script>
+(function(){
+const D = window.DEMO, DIFF = window.DEMO_DIFF || {};
+if(!D){document.body.innerHTML='<p style="padding:40px;font-family:sans-serif">demo/data.js missing: run scripts/demo_capture.py first.</p>';return;}
+const P = ['ref','fast'];
+const SCENE_NAMES = {fast_turn:'Fast turn', slow_forward:'Slow forward', static:'Static camera'};
+const order = ['fast_turn','slow_forward','static'].filter(s=>D.scenes[s]);
+const S = {scene:order[0], mode:'real', speed:2, t:0, frame:0, playing:false, view:{ref:'out',fast:'out'}, last:0};
+const $ = id=>document.getElementById(id);
+const pad = n=>String(n).padStart(3,'0');
+const med = a=>{const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)];};
+$('gpu').textContent = D.gpu;
+
+// ---- scene / mode / speed controls
+const sc = $('scenes');
+order.forEach(s=>{const b=document.createElement('button');b.textContent=SCENE_NAMES[s]||s;b.dataset.s=s;sc.appendChild(b);});
+sc.onclick=e=>{const b=e.target.closest('button');if(!b)return;setScene(b.dataset.s);};
+$('modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.mode=b.dataset.m;
+  [...$('modes').children].forEach(x=>x.classList.toggle('on',x===b));
+  if(S.mode==='sync'){S.frame=Math.min(frameAt('ref',S.t),nFrames());} else {S.t=S.mode==='real'?timeOfFrame('ref',S.frame):0;}
+  syncScrub();render();};
+const speeds=[1,2,4,8];
+speeds.forEach(v=>{const b=document.createElement('button');b.textContent=v+'×';b.dataset.v=v;if(v===S.speed)b.classList.add('on');$('speeds').appendChild(b);});
+$('speeds').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.speed=+b.dataset.v;[...$('speeds').children].forEach(x=>x.classList.toggle('on',x===b));};
+document.querySelectorAll('.views').forEach(v=>v.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  S.view[v.dataset.p]=b.dataset.v;[...v.children].forEach(x=>x.classList.toggle('on',x===b));render();});
+$('play').onclick=()=>togglePlay();
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();togglePlay();}
+  if(e.code==='ArrowRight'||e.code==='ArrowLeft'){const d=e.code==='ArrowRight'?1:-1;
+    if(S.mode==='sync'){S.frame=Math.max(0,Math.min(nFrames(),S.frame+d));}else{S.t=Math.max(0,Math.min(duration(),S.t+d));}
+    syncScrub();render();}
+});
+$('scrub').oninput=e=>{const f=e.target.value/1000;
+  if(S.mode==='sync')S.frame=Math.round(f*nFrames());else S.t=f*duration();render();};
+
+// ---- data helpers
+const M = p=>D.scenes[S.scene].methods[p];
+const nFrames = ()=>M('ref').ms.length;
+function frameAt(p,t){const m=M(p),abs=m.run_start+t;let n=0;for(const d of m.done_at){if(d<=abs)n++;else break;}return n;}
+function timeOfFrame(p,f){const m=M(p);return f<=0?0:m.done_at[Math.min(f,m.done_at.length)-1]-m.run_start;}
+function duration(){return Math.max(...P.map(p=>{const m=M(p);return m.done_at[m.done_at.length-1]-m.run_start;}))+1.5;}
+function variant(p){const v=S.view[p];return p==='fast'&&v==='raw'?'fast_raw':p;}
+function src(p,f){const v=S.view[p];const vr=variant(p);
+  if(v==='diff')return f<1?`frames/${S.scene}/${p}/000.jpg`:`diff/${S.scene}/${p==='fast'?'fast':'ref'}/${pad(f)}.jpg`;
+  return `frames/${S.scene}/${vr}/${pad(f)}.jpg`;}
+
+// ---- preload
+const cache={};
+function preload(scene){if(cache[scene])return;cache[scene]=[];const n=D.scenes[scene].methods.ref.ms.length;
+  for(const v of ['ref','fast','fast_raw'])for(let f=0;f<=n;f++){const i=new Image();i.src=`frames/${scene}/${v}/${pad(f)}.jpg`;cache[scene].push(i);
+    if(f>0&&v!=='fast_raw'){const j=new Image();j.src=`diff/${scene}/${v}/${pad(f)}.jpg`;cache[scene].push(j);}}}
+
+// ---- static stats per scene
+function meanChange(p){const a=(DIFF[S.scene]||{})[p];if(!a||a.length<2)return null;return a.slice(1).reduce((x,y)=>x+y,0)/(a.length-1);}
+function fillStats(){
+  const r=med(M('ref').ms), f=med(M('fast').ms);
+  for(const p of P){const m=M(p),mm=med(m.ms);
+    $('s-ms-'+p).textContent=mm.toFixed(0)+' ms';$('s-fps-'+p).textContent=(1000/mm).toFixed(2);
+    $('s-mem-'+p).textContent=(m.peak_reserved_mb/1024).toFixed(2)+' GB';
+    const c=meanChange(p);$('s-fl-'+p).textContent=c==null?'–':(c*100).toFixed(2)+'%';}
+  $('h-speed').textContent=(r/f).toFixed(2)+'×';
+  const st=DIFF.static;if(st&&st.ref&&st.fast){const a=st.ref.slice(1),b=st.fast.slice(1);
+    const mr=a.reduce((x,y)=>x+y,0)/a.length, mf=b.reduce((x,y)=>x+y,0)/b.length;$('h-flick').textContent=Math.round((1-mf/mr)*100)+'%';}
+  document.querySelectorAll('.nf').forEach(e=>e.textContent=nFrames());
+}
+
+// ---- GPU monitor
+const METERS=[['util','GPU','%',100],['mem','VRAM','MB',null],['power','POWER','W',null],['temp','TEMP','°C',95],['sm','SM CLK','MHz',null]];
+for(const p of P){$('meters-'+p).innerHTML=METERS.map(([k,l])=>`<div class="meter"><div class="k">${l}</div><div class="v" id="m-${p}-${k}">–</div><div class="g"><div id="g-${p}-${k}"></div></div></div>`).join('');}
+function maxOf(k){let mx=0;for(const s of order)for(const p of P)for(const r of D.scenes[s].methods[p].telemetry)mx=Math.max(mx,k==='mem'?r.mem_total:r[k]);return mx||1;}
+const MAX={}; METERS.forEach(([k,,,cap])=>MAX[k]=cap||maxOf(k));
+function sampleAt(p,abs){const tel=M(p).telemetry;let best=tel[0];for(const r of tel){if(r.t<=abs)best=r;else break;}return best;}
+function drawChart(p,abs){
+  const cv=$('chart-'+p),dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==w*dpr){cv.width=w*dpr;cv.height=h*dpr;}
+  const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  const tel=M(p).telemetry,m=M(p);if(!tel.length)return;
+  const t0=m.run_start-0.3,t1=t0+duration()+0.3;
+  const X=t=>(t-t0)/(t1-t0)*w;
+  c.strokeStyle='#ffffff0d';c.lineWidth=1;for(let i=1;i<4;i++){c.beginPath();c.moveTo(0,h*i/4);c.lineTo(w,h*i/4);c.stroke();}
+  // frame completion ticks
+  c.strokeStyle=p==='ref'?'#ff5d7333':'#2ee6a633';
+  for(const d of m.done_at){if(d>abs)break;const x=X(d);c.beginPath();c.moveTo(x,h-8);c.lineTo(x,h);c.stroke();}
+  const line=(k,col,fill)=>{c.beginPath();let started=false;let lastx=0;
+    for(const r of tel){if(r.t>abs)break;const x=X(r.t),y=h-4-(r[k]/MAX[k])*(h-12);if(!started){c.moveTo(x,y);started=true;}else c.lineTo(x,y);lastx=x;}
+    if(!started)return;c.strokeStyle=col;c.lineWidth=1.6;c.stroke();
+    if(fill){c.lineTo(lastx,h);c.lineTo(X(tel[0].t),h);c.closePath();const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,fill);g.addColorStop(1,'#0000');c.fillStyle=g;c.fill();}};
+  line('util',p==='ref'?'#ff5d73':'#2ee6a6',p==='ref'?'#ff5d7340':'#2ee6a640');
+  line('power','#ffb547');
+  c.font='600 10px JetBrains Mono, monospace';c.fillStyle='#7d8a99';
+  c.fillText('GPU util',6,12);c.fillStyle='#ffb547';c.fillText('power',62,12);
+  const xc=Math.min(X(abs),w-1);c.strokeStyle='#ffffff55';c.beginPath();c.moveTo(xc,0);c.lineTo(xc,h);c.stroke();
+}
+function fillMon(p,abs){const r=sampleAt(p,abs);if(!r)return;
+  for(const [k,,u] of METERS){const v=r[k];$(`m-${p}-${k}`).textContent=(k==='power'?v.toFixed(0):Math.round(v))+(u==='%'?'%':'');
+    const g=$(`g-${p}-${k}`);g.style.width=Math.min(100,v/MAX[k]*100)+'%';
+    g.style.background=k==='util'?(p==='ref'?'var(--ref)':'var(--fast)'):k==='temp'?'var(--warn)':'var(--accent)';}
+  $('mt-'+p).textContent='t = '+Math.max(0,abs-M(p).run_start).toFixed(1)+' s';
+  drawChart(p,abs);}
+
+// ---- render
+const BADGE={out:'OUTPUT',raw:'NO ACCUMULATION',diff:'FLICKER MAP ×6'};
+function render(){
+  const n=nFrames();
+  for(const p of P){
+    const m=M(p);let f,abs;
+    if(S.mode==='real'){f=frameAt(p,S.t);abs=m.run_start+S.t;}
+    else{f=S.frame;abs=m.done_at[Math.max(0,f-1)]||m.run_start;}
+    const img=$('img-'+p),s=src(p,f);if(img.getAttribute('src')!==s)img.setAttribute('src',s);
+    $('f-'+p).textContent=f;
+    $('ms-'+p).textContent=f>0?m.ms[f-1].toFixed(0):'–';
+    $('prog-'+p).style.width=(f/n*100)+'%';
+    $('badge-'+p).textContent=BADGE[S.view[p]];
+    const done=$('done-'+p),rend=$('rend-'+p);
+    if(S.mode==='real'&&f>=n){done.style.display='block';done.textContent=`✓ all ${n} frames in ${(m.done_at[n-1]-m.run_start).toFixed(1)} s`;}
+    else done.style.display='none';
+    if(S.mode==='real'&&f<n&&S.t>0){rend.style.display='block';
+      const start=f>0?m.done_at[f-1]:m.run_start,end=m.done_at[f];$('pb-'+p).style.width=Math.min(100,(abs-start)/(end-start)*100)+'%';}
+    else rend.style.display='none';
+    fillMon(p,abs);
+  }
+  if(S.mode==='real'){$('scrub-t').textContent=S.t.toFixed(1)+' s / '+duration().toFixed(0)+' s';$('scrub-label').textContent='TIME';}
+  else{$('scrub-t').textContent='frame '+S.frame+' / '+n;$('scrub-label').textContent='FRAME';}
+}
+function syncScrub(){$('scrub').value=S.mode==='sync'?Math.round(S.frame/nFrames()*1000):Math.round(S.t/duration()*1000);}
+function togglePlay(){
+  if(!S.playing){ if(S.mode==='real'&&S.t>=duration())S.t=0; if(S.mode==='sync'&&S.frame>=nFrames())S.frame=0; }
+  S.playing=!S.playing;$('play').textContent=S.playing?'❚❚ Pause':'▶ Play';S.last=performance.now();S.acc=0;if(S.playing)requestAnimationFrame(tick);}
+function tick(now){if(!S.playing)return;const dt=(now-S.last)/1000;S.last=now;
+  if(S.mode==='real'){S.t+=dt*S.speed;if(S.t>=duration()){S.t=duration();togglePlay();}}
+  else{S.acc=(S.acc||0)+dt;const step=1/(8*S.speed/2);if(S.acc>=step){S.acc=0;S.frame++;if(S.frame>=nFrames()){S.frame=nFrames();togglePlay();}}}
+  syncScrub();render();if(S.playing)requestAnimationFrame(tick);}
+function setScene(s){S.scene=s;[...sc.children].forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  preload(s);S.t=0;S.frame=0;fillStats();syncScrub();render();}
+
+// ---- synced zoom lens
+const ZOOM=3;
+document.querySelectorAll('.stage').forEach(st=>{
+  st.addEventListener('mousemove',e=>{const r=st.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+    for(const p of P){const lens=$('lens-'+p),stage=lens.parentElement,sr=stage.getBoundingClientRect(),img=$('img-'+p);
+      lens.style.display='block';const L=170;
+      lens.style.left=Math.min(sr.width-L-6,Math.max(6,x*sr.width-L/2))+'px';lens.style.top=Math.min(sr.height-L-6,Math.max(6,y*sr.height-L-20))+'px';
+      lens.style.backgroundImage=`url("${img.getAttribute('src')}")`;lens.style.backgroundSize=`${sr.width*ZOOM}px ${sr.height*ZOOM}px`;
+      lens.style.backgroundPosition=`${-(x*sr.width*ZOOM-L/2)}px ${-(y*sr.height*ZOOM-L/2)}px`;}});
+  st.addEventListener('mouseleave',()=>P.forEach(p=>$('lens-'+p).style.display='none'));
+});
+window.addEventListener('resize',render);
+setScene(S.scene);
+order.forEach(preload);
+})();
+</script>
+</body>
+</html>
